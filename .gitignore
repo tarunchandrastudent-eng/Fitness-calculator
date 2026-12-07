@@ -1,0 +1,23 @@
+# Local credentials
+.env
+.env.*
+!.env.example
+
+# Dependencies and local runtime files
+node_modules/
+*.log
+.DS_Store
+Thumbs.db
+__pycache__/
+.ipynb_checkpoints/
+
+# Private or generated local files
+.opencode/
+resume_render/
+resume_render_final/
+training/images/
+training/private/
+training/data/
+training/manifest.csv
+training/*.jsonl
+training/*.zip

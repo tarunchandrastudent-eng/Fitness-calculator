@@ -1,0 +1,18 @@
+{
+  "name": "FitCalc — The Training Almanac",
+  "short_name": "FitCalc",
+  "description": "Adult BMI and calorie estimates with meal nutrition scans and private, on-device tracking.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F1F0E7",
+  "theme_color": "#173A2E",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23173A2E'/%3E%3Cpath d='M45 40 L55 40 L55 60 L45 60 Z M35 30 L65 30 L65 42 L35 42 Z' fill='%23D7E988'/%3E%3C/svg%3E",
+      "sizes": "100x100",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
