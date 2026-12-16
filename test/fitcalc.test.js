@@ -438,7 +438,7 @@ test('CSS: uses CSS custom properties (:root)', () => {
 });
 
 test('CSS: defines --primary color', () => {
-    assert(/--primary:/.test(css), 'Missing --primary variable');
+    assert(/--color-primary:/.test(css), 'Missing --color-primary variable');
 });
 
 test('CSS: has dark theme override', () => {
@@ -490,11 +490,11 @@ test('JS: has validation', () => {
 });
 
 test('JS: has Mifflin-St Jeor BMR formula', () => {
-    assert(/10 \* weightKg/.test(js) || /10 \* weight/.test(js), 'Missing BMR formula');
+    assert(/10 \* input\.weightKg/.test(js), 'Missing BMR formula');
 });
 
 test('JS: has TDEE calculation', () => {
-    assert(/bmr \* activityMultiplier/.test(js) || /bmr \* activity/.test(js), 'Missing TDEE calculation');
+    assert(/bmr \* input\.activity/.test(js), 'Missing TDEE calculation');
 });
 
 test('JS: has macro calculation', () => {
@@ -506,7 +506,7 @@ test('JS: clamps carbs at 0 (negative guard)', () => {
 });
 
 test('JS: has toast notification system', () => {
-    assert(/showToast/.test(js) && /toast/.test(js), 'Missing toast system');
+    assert(/function toast\(/.test(js), 'Missing toast system');
 });
 
 test('JS: has print handler', () => {
