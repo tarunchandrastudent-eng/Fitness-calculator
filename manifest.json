@@ -4,12 +4,12 @@
   "description": "Adult BMI and calorie estimates with meal nutrition scans and private, on-device tracking.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#F1F0E7",
-  "theme_color": "#173A2E",
+  "background_color": "#F6F3EA",
+  "theme_color": "#1A211B",
   "orientation": "portrait",
   "icons": [
     {
-      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23173A2E'/%3E%3Cpath d='M45 40 L55 40 L55 60 L45 60 Z M35 30 L65 30 L65 42 L35 42 Z' fill='%23D7E988'/%3E%3C/svg%3E",
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%231a211b'/%3E%3Ctext x='50' y='70' font-family='Georgia,serif' font-size='58' fill='%23f6f3ea' text-anchor='middle'%3EF%3C/text%3E%3Ccircle cx='72' cy='66' r='5' fill='%23b23a1f'/%3E%3C/svg%3E",
       "sizes": "100x100",
       "type": "image/svg+xml",
       "purpose": "any maskable"

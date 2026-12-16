@@ -85,10 +85,10 @@
     }
     function clearError() { formError.classList.add('hidden'); }
     function bmiCategory(bmi) {
-        if (bmi < 18.5) return { label: 'Underweight', color: '#3B82F6' };
-        if (bmi < 25) return { label: 'Normal range', color: '#22C55E' };
-        if (bmi < 30) return { label: 'Overweight range', color: '#F97316' };
-        return { label: 'Obesity range', color: '#EF4444' };
+        if (bmi < 18.5) return { label: 'Underweight', color: 'var(--tone-low)' };
+        if (bmi < 25) return { label: 'Normal range', color: 'var(--tone-normal)' };
+        if (bmi < 30) return { label: 'Overweight range', color: 'var(--tone-high)' };
+        return { label: 'Obesity range', color: 'var(--tone-obese)' };
     }
     function validate(data) {
         if (!Number.isInteger(data.age) || data.age < 18 || data.age > 100) return 'This adult calculator is for ages 18 to 100.';
@@ -135,7 +135,7 @@
         return updateTargets({ ...input, bmi, category: bmiCategory(bmi), mifflin, bmr, tdee, formulaTdee: tdee, tdeeSource: 'formula', timestamp: Date.now() });
     }
     function renderResults(data) {
-        data.category = data.category || bmiCategory(data.bmi);
+        data.category = bmiCategory(data.bmi);
         if (!data.splits) {
             const total = data.targetCalories || data.target || 1;
             data.splits = [data.proteinGrams * 4 / total, data.fatGrams * 9 / total, data.carbsGrams * 4 / total];
@@ -187,7 +187,7 @@
         if (data.bmi < 18.5 || data.bmi >= 30) insights.push({ title: 'BMI context', text: 'BMI is a screening measure, not a diagnosis, and cannot distinguish muscle from fat. A healthcare professional can interpret it alongside other information.' });
         if (data.bmi >= 35) insights.push({ title: 'Waist measurement', text: 'Waist-to-height interpretation is most useful alongside BMI when BMI is below 35. Ask a healthcare professional for individualized context.' });
         if (data.tdeeSource === 'trend') insights.push({ title: 'Your trend-based estimate', text: 'This estimate uses the change in your logged weight and the average intake you entered. Water shifts and intake-tracking error can move the result.' });
-        $('insights-grid').innerHTML = insights.map((item) => `<div class="insight-item"><strong>${item.title}</strong><br>${item.text}</div>`).join('');
+        $('insights-grid').innerHTML = insights.map((item) => `<div class="insight-item"><strong>${item.title}</strong><span>${item.text}</span></div>`).join('');
         $('insights-section').classList.remove('hidden');
         $('results-section').classList.remove('hidden');
         $('reset-btn').classList.remove('hidden');
@@ -204,6 +204,8 @@
         if (problem) { showError(problem); return; }
         renderResults(calculate(input));
         toast('Your estimate is ready.');
+        const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        resultsSection.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
     });
     $('reset-btn').addEventListener('click', () => {
         form.reset();

@@ -1,13 +1,12 @@
 <!DOCTYPE html>
-<html lang="en" class="theme-dark">
+<html lang="en" data-theme="light" class="theme-light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#173A2E">
+    <meta name="theme-color" content="#f6f3ea">
     <meta name="description" content="Calculate adult BMI and calorie goals, scan meal photos for estimated nutrition, and track meals privately on your device.">
-    <meta name="author" content="FitCalc Pro">
+    <meta name="author" content="FitCalc">
 
-    <!-- Open Graph / Social Sharing -->
     <meta property="og:title" content="BMI & Calorie Calculator | FitCalc">
     <meta property="og:description" content="Set a daily goal, review nutrition estimates from meal photos, and keep your log on this device.">
     <meta property="og:type" content="website">
@@ -15,74 +14,58 @@
 
     <title>BMI &amp; Calorie Calculator | FitCalc</title>
 
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23173A2E'/%3E%3Cpath d='M45 40 L55 40 L55 60 L45 60 Z M35 30 L65 30 L65 42 L35 42 Z' fill='%23D7E988'/%3E%3C/svg%3E">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%231a211b'/%3E%3Ctext x='32' y='46' font-family='Georgia,serif' font-size='38' fill='%23f6f3ea' text-anchor='middle'%3EF%3C/text%3E%3Ccircle cx='46' cy='44' r='3' fill='%23b23a1f'/%3E%3C/svg%3E">
     <link rel="manifest" href="manifest.json">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="meal-scan.css">
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Serif+Display&display=swap" rel="stylesheet">
 </head>
 <body>
 
-    <!-- Toast Notification Container -->
     <div class="toast-container" id="toast-container" aria-live="polite" aria-atomic="true"></div>
 
     <div class="container">
-        <header class="app-header">
-            <div class="header-top">
-                <div class="brand">
-                    <div class="brand-icon" aria-hidden="true">
-                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M12 2L2 7l10 5 10-5-10-5z"/>
-                            <path d="M2 17l10 5 10-5"/>
-                            <path d="M2 12l10 5 10-5"/>
-                        </svg>
-                    </div>
-                    <div class="brand-text">
-                        <h1>fitcalc<span>.</span></h1>
-                        <span class="brand-tag">THE TRAINING ALMANAC</span>
-                    </div>
-                </div>
-                <div class="header-actions">
-                    <a class="nav-link" href="#calculator">Calculator</a>
-                    <a class="nav-link" href="#meal-scan">Meal scan</a>
-                    <button class="icon-btn" id="theme-toggle" aria-label="Toggle dark mode" title="Dark Mode" aria-pressed="true">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
-                        </svg>
-                    </button>
-                </div>
+        <header class="masthead" id="top">
+            <div class="masthead-bar">
+                <a class="wordmark" href="#top" aria-label="FitCalc, back to top">FitCalc<span aria-hidden="true">.</span></a>
+                <p class="masthead-line">The Training Almanac · Adult nutrition estimates</p>
+                <nav class="masthead-nav" aria-label="Primary">
+                    <a href="#calculator">Calculator</a>
+                    <a href="#meal-scan">Meal scan</a>
+                    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark theme" title="Switch to dark theme" aria-pressed="false"><span class="theme-toggle-label" aria-hidden="true"></span></button>
+                </nav>
             </div>
             <div class="hero">
-                <div class="hero-copy">
-                    <div class="eyebrow"><span class="eyebrow-dot"></span> FIELD GUIDE / 01 — DAILY ENERGY</div>
-                    <h2>Start with a number.<br><em>Make it yours.</em></h2>
-                    <p class="header-subtitle">Get an adult BMI and calorie estimate. Then let your real weight trend refine your maintenance target — privately, on this device.</p>
-                    <div class="hero-actions">
-                        <a class="hero-cta" href="#calculator">Build my plan <span aria-hidden="true">↘</span></a>
-                        <span class="privacy-note"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 7V5a4 4 0 1 1 8 0v2M3 7h10v7H3z"/></svg> No account. Saved on this device.</span>
-                    </div>
+                <div class="hero-main">
+                    <p class="issue-line"><span>Issue 01</span> Daily energy</p>
+                    <h1>Start with a number.<br><em>Make it yours.</em></h1>
                 </div>
-                <div class="hero-visual" role="img" aria-label="Calculator flow: resting energy plus daily movement gives maintenance calories; your goal then sets calorie and macro targets.">
-                    <div class="hero-visual-top"><span>THE ENERGY MAP</span><span class="hero-index">FIELD NOTE 01</span></div>
-                    <div class="flow-step"><span class="flow-number">01</span><span class="flow-copy"><strong>Resting energy</strong><small>Your BMR baseline</small></span><span class="flow-symbol">＋</span></div>
-                    <div class="flow-line"></div>
-                    <div class="flow-step"><span class="flow-number">02</span><span class="flow-copy"><strong>Daily movement</strong><small>Activity adjusts the estimate</small></span><span class="flow-symbol">＝</span></div>
-                    <div class="flow-line"></div>
-                    <div class="flow-step flow-step-highlight"><span class="flow-number">03</span><span class="flow-copy"><strong>Goal calories</strong><small>Cut, maintain, or build</small></span><span class="flow-mark">↗</span></div>
-                    <div class="flow-step flow-step-last"><span class="flow-number">04</span><span class="flow-copy"><strong>Daily macros</strong><small>Protein · fat · carbs</small></span><span class="macro-markers"><i></i><i></i><i></i></span></div>
-                    <div class="hero-visual-foot"><span>METRIC + IMPERIAL</span><span>OPTIONAL BODY-FAT ESTIMATE</span></div>
+                <div class="hero-side">
+                    <p class="hero-deck">Estimate adult BMI and daily energy from a few measurements. Then let your logged weight trend refine the maintenance figure. No account; everything stays on this device.</p>
+                    <a class="hero-cta" href="#calculator">Build my plan</a>
+                    <ol class="contents" aria-label="What this page covers">
+                        <li><span class="contents-number">01</span><div><strong>Your details</strong><small>BMI, resting energy, maintenance</small></div></li>
+                        <li><span class="contents-number">02</span><div><strong>The plate</strong><small>Photo estimate, checked by you</small></div></li>
+                        <li><span class="contents-number">03</span><div><strong>Your numbers</strong><small>Targets, macros, weight trend</small></div></li>
+                    </ol>
+                    <p class="privacy-note">Estimates for adults 18+. Not medical advice.</p>
                 </div>
             </div>
         </header>
 
         <main>
-            <!-- Calculator Card -->
-            <div class="calculator-card card" id="calculator">
-                <div class="card-header">
-                    <div><span class="section-kicker">YOUR FIELD NOTES</span><h2 class="card-title">Start with your details</h2><p class="section-description">A few measurements are all it takes.</p></div>
+            <section class="calculator" id="calculator" aria-labelledby="calculator-title">
+                <div class="section-head">
+                    <p class="section-number" aria-hidden="true">01</p>
+                    <div class="section-heading">
+                        <h2 id="calculator-title">Your details</h2>
+                        <p class="section-description">A few measurements are enough to start. Change units at any time.</p>
+                    </div>
                     <div class="unit-toggle-wrapper">
-                        <span class="unit-toggle-label">Units</span>
-                        <div class="unit-toggle" id="unit-toggle" role="radiogroup" aria-label="Measurement units">
+                        <span class="unit-toggle-label" id="unit-label">Units</span>
+                        <div class="unit-toggle" id="unit-toggle" role="radiogroup" aria-labelledby="unit-label">
                             <button type="button" class="unit-btn active" id="btn-metric" data-unit="metric" role="radio" aria-checked="true">Metric</button>
                             <button type="button" class="unit-btn" id="btn-imperial" data-unit="imperial" role="radio" aria-checked="false">Imperial</button>
                         </div>
@@ -93,7 +76,7 @@
                     <div class="input-group">
                         <label for="age">Age <span class="required" aria-hidden="true">*</span></label>
                         <input type="number" id="age" name="age" min="18" max="100" placeholder="e.g. 25" required autocomplete="off" aria-describedby="age-error">
-                        <span class="input-hint">Adult calculator · 18+. <a href="https://www.nhs.uk/health-assessment-tools/calculate-your-body-mass-index/" target="_blank" rel="noreferrer">Under 18? Use an age-specific BMI tool.</a></span>
+                        <span class="input-hint">Adult calculator, 18+. <a href="https://www.nhs.uk/health-assessment-tools/calculate-your-body-mass-index/" target="_blank" rel="noreferrer">Under 18? Use an age-specific BMI tool.</a></span>
                         <div class="field-error" id="age-error" role="alert">This adult calculator is for ages 18 to 100.</div>
                     </div>
 
@@ -142,7 +125,7 @@
                     </div>
 
                     <div class="input-group full-width" id="activity-group">
-                        <label for="activity">Activity Level <span class="required" aria-hidden="true">*</span></label>
+                        <label for="activity">Activity level <span class="required" aria-hidden="true">*</span></label>
                         <select id="activity" name="activity" required aria-describedby="activity-error">
                             <option value="" disabled selected>Select activity level</option>
                             <option value="1.2">Sedentary — Little or no exercise</option>
@@ -155,7 +138,7 @@
                     </div>
 
                     <div class="input-group full-width" id="goal-group">
-                        <label for="goal">Your Goal <span class="required" aria-hidden="true">*</span></label>
+                        <label for="goal">Your goal <span class="required" aria-hidden="true">*</span></label>
                         <select id="goal" name="goal" required aria-describedby="goal-error">
                             <option value="" disabled selected>Select your goal</option>
                             <option value="fat-loss">Fat Loss — Sustainable weight reduction</option>
@@ -196,32 +179,25 @@
                     </div>
 
                     <div id="error-message" class="error-message hidden" role="alert" aria-live="polite">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <circle cx="12" cy="12" r="10"/>
-                            <line x1="12" y1="8" x2="12" y2="12"/>
-                            <line x1="12" y1="16" x2="12.01" y2="16"/>
-                        </svg>
                         <span id="error-text">Please fill in all fields correctly.</span>
                     </div>
 
                     <div class="form-actions">
                         <button type="submit" class="calculate-btn" id="calculate-btn" aria-label="Calculate my daily targets">
                             <span class="btn-label">Show my targets</span>
-                            <span class="btn-spinner">⟳</span>
+                            <span class="btn-spinner" aria-hidden="true"></span>
                         </button>
-                        <button type="button" class="reset-btn hidden" id="reset-btn">Start Over</button>
+                        <button type="button" class="reset-btn hidden" id="reset-btn">Start over</button>
                     </div>
                 </form>
-            </div>
-
-            <section class="meal-scan-card card" id="meal-scan" aria-labelledby="meal-scan-title">
-                <div class="meal-scan-heading">
-                    <div>
-                        <span class="section-kicker">FIELD GUIDE / 02 — THE PLATE</span>
-                        <h2 class="card-title" id="meal-scan-title">Read your meal, then make it yours.</h2>
-                        <p class="section-description">Scan a photo, check the foods and portions, and see what the meal adds to today.</p>
+            </section>
+            <section class="meal-scan" id="meal-scan" aria-labelledby="meal-scan-title">
+                <div class="section-head">
+                    <p class="section-number" aria-hidden="true">02</p>
+                    <div class="section-heading">
+                        <h2 id="meal-scan-title">The plate</h2>
+                        <p class="section-description">Photograph a meal, check the foods and portions, then log what you actually ate.</p>
                     </div>
-                    <span class="meal-status-pill"><span class="meal-status-dot" aria-hidden="true"></span> Estimate + your review</span>
                 </div>
 
                 <div id="meal-service-status" class="meal-service-status" role="status" aria-live="polite">Checking meal scan setup…</div>
@@ -229,16 +205,16 @@
                     <div class="meal-capture-grid">
                         <label class="meal-upload" for="meal-photo">
                             <input type="file" id="meal-photo" accept="image/jpeg,image/png,image/webp" capture="environment">
-                            <span class="meal-upload-mark" aria-hidden="true">↗</span>
+                            <span class="meal-upload-mark" aria-hidden="true">＋</span>
                             <strong id="meal-photo-title">Take a photo or choose one</strong>
                             <span id="meal-photo-hint">One clear photo · JPG, PNG or WebP · up to 12 MB</span>
                             <img id="meal-photo-preview" class="meal-photo-preview hidden" alt="Preview of the meal photo you selected">
                         </label>
                         <div class="meal-capture-details">
                             <label for="meal-notes">A little context <span class="optional">Optional</span></label>
-                            <textarea id="meal-notes" maxlength="280" rows="3" placeholder="For example: homemade dal with 1 tsp ghee; one medium roti."></textarea>
+                            <textarea id="meal-notes" maxlength="280" rows="4" placeholder="For example: homemade dal with 1 tsp ghee; one medium roti."></textarea>
                             <p class="meal-help">Your note helps with hidden ingredients and portion size.</p>
-                            <button class="meal-scan-button" id="meal-scan-button" type="submit" disabled><span>Read this plate</span><span aria-hidden="true">↗</span></button>
+                            <button class="meal-scan-button" id="meal-scan-button" type="submit" disabled><span>Read this plate</span></button>
                         </div>
                     </div>
                 </form>
@@ -257,7 +233,7 @@
 
                 <section id="meal-analysis" class="meal-analysis hidden" aria-labelledby="meal-analysis-title">
                     <div class="meal-analysis-heading">
-                        <div><span class="meal-overline">CHECK THE ESTIMATE</span><h3 id="meal-analysis-title">Your detected meal</h3></div>
+                        <h3 id="meal-analysis-title">Your detected meal</h3>
                         <span class="meal-confidence" id="meal-confidence"></span>
                     </div>
                     <p class="meal-ai-note" id="meal-ai-note"></p>
@@ -271,50 +247,42 @@
                     </div>
 
                     <div class="meal-micros">
-                        <div class="meal-micros-heading"><div><span class="meal-overline">WHERE THE DATABASE HAS IT</span><h4>More from this meal</h4></div><span>— means no source value</span></div>
+                        <div class="meal-micros-heading"><h4>More from this meal</h4><span>— means no source value</span></div>
                         <div class="meal-micro-grid" id="meal-micro-grid"></div>
                     </div>
 
                     <div class="meal-day-summary" id="meal-day-summary" aria-live="polite"></div>
                     <div class="meal-analysis-actions">
-                        <button type="button" class="meal-scan-button" id="meal-add-button">Add checked meal to today <span aria-hidden="true">＋</span></button>
+                        <button type="button" class="meal-scan-button" id="meal-add-button">Add checked meal to today</button>
                         <button type="button" class="meal-text-button" id="meal-clear-draft">Clear scan</button>
                     </div>
                     <p class="meal-source-note" id="meal-source-note">Check food matches and portions before you add this estimate.</p>
                 </section>
 
                 <section class="meal-daily-log" aria-labelledby="meal-log-title">
-                    <div class="meal-daily-heading"><div><span class="meal-overline">YOUR DEVICE · TODAY</span><h3 id="meal-log-title">The day so far</h3></div><span id="meal-log-count">No meals added</span></div>
+                    <div class="meal-daily-heading"><h3 id="meal-log-title">The day so far</h3><span id="meal-log-count">No meals added</span></div>
                     <div id="meal-day-progress" class="meal-day-progress"></div>
                     <div id="meal-log-list" class="meal-log-list"></div>
                 </section>
             </section>
-
-            <!-- Results Section -->
             <div id="results-section" class="results-section hidden" aria-live="polite">
                 <div class="results-header">
-                    <h2>Your Results</h2>
+                    <div>
+                        <p class="section-number" aria-hidden="true">03</p>
+                        <h2>Your numbers</h2>
+                    </div>
                     <div class="results-actions">
-                        <button class="icon-btn" id="print-btn" aria-label="Print results" title="Print">
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <polyline points="6 9 12 6 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="4" y="14" width="16" height="8" rx="2" ry="2"></rect>
-                            </svg>
-                        </button>
-                        <button class="icon-btn" id="share-btn" aria-label="Share results" title="Share" disabled>
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M14 1H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h6"></path><polyline points="1 6 12 12 1 18"></polyline>
-                            </svg>
-                        </button>
+                        <button class="text-button" id="print-btn" type="button" aria-label="Print results">Print</button>
+                        <button class="text-button" id="share-btn" type="button" aria-label="Share results" disabled>Share</button>
                     </div>
                 </div>
 
-                <div class="results-grid">
-                    <div class="result-card bmi-card">
-                        <div class="result-card-badge">BMI</div>
-                        <h3>Body Mass Index</h3>
+                <div class="results-ledger">
+                    <div class="bmi-block">
+                        <p class="data-label">Body mass index</p>
                         <div class="bmi-gauge">
                             <div class="gauge-wrapper">
-                                <svg class="gauge-svg" width="140" height="140" viewBox="0 0 140 140">
+                                <svg class="gauge-svg" width="140" height="140" viewBox="0 0 140 140" aria-hidden="true">
                                     <circle class="gauge-bg" cx="70" cy="70" r="55"></circle>
                                     <circle class="gauge-progress" cx="70" cy="70" r="55" id="bmi-gauge-progress" stroke-dasharray="345" stroke-dashoffset="345"></circle>
                                 </svg>
@@ -324,56 +292,53 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="result-label" id="bmi-category">--</div>
-                        <div class="bmi-detail" id="healthy-weight-range">Reference weight range: --</div>
-                        <div class="bmi-detail bmi-waist-detail" id="waist-ratio-result">Add a waist measurement for extra context.</div>
+                        <p class="result-label" id="bmi-category">--</p>
+                        <p class="bmi-detail" id="healthy-weight-range">Reference weight range: --</p>
+                        <p class="bmi-detail bmi-waist-detail" id="waist-ratio-result">Add a waist measurement for extra context.</p>
                     </div>
 
-                    <div class="result-card bmr-card">
-                        <div class="result-card-badge">BMR</div>
-                        <h3>Basal Metabolic Rate</h3>
-                        <div class="result-value"><span id="bmr-value">--</span> <small>kcal/day</small></div>
-                        <div class="result-label">Calories burned at rest</div>
-                    </div>
-
-                    <div class="result-card tdee-card highlight">
-                        <div class="result-card-badge">TDEE</div>
-                        <h3>Daily Calories</h3>
-                        <div class="result-value"><span id="tdee-value">--</span> <small>kcal/day</small></div>
-                        <div class="result-label" id="tdee-description">Formula estimate of daily energy use</div>
-                    </div>
-
-                    <div class="result-card goal-card highlight-primary">
-                        <div class="result-card-badge">GOAL</div>
-                        <h3>Target Calories</h3>
-                        <div class="result-value"><span id="goal-calories-value">--</span> <small>kcal/day</small></div>
-                        <div class="result-label" id="goal-label">--</div>
-                    </div>
+                    <dl class="energy-ledger">
+                        <div class="energy-row">
+                            <dt>Basal metabolic rate</dt>
+                            <dd class="energy-value"><span id="bmr-value">--</span> <small>kcal/day</small></dd>
+                            <dd class="energy-note">Calories burned at rest</dd>
+                        </div>
+                        <div class="energy-row">
+                            <dt>Daily energy use</dt>
+                            <dd class="energy-value"><span id="tdee-value">--</span> <small>kcal/day</small></dd>
+                            <dd class="energy-note" id="tdee-description">Formula estimate of daily energy use</dd>
+                        </div>
+                        <div class="energy-row target-row">
+                            <dt>Target intake</dt>
+                            <dd class="energy-value"><span id="goal-calories-value">--</span> <small>kcal/day</small></dd>
+                            <dd class="energy-note" id="goal-label">--</dd>
+                        </div>
+                    </dl>
                 </div>
 
-                <div class="macros-card card">
-                    <div class="macros-header">
-                        <h3>Macronutrient Breakdown</h3>
-                        <p class="macros-subtitle">Targets based on the split you selected.</p>
+                <section class="macros" aria-labelledby="macros-title">
+                    <div class="subhead">
+                        <h3 id="macros-title">Macro targets</h3>
+                        <p>Based on the split you selected.</p>
                     </div>
                     <div class="macros-grid">
                         <div class="macro-item protein">
                             <div class="macro-top">
                                 <div class="macro-title">Protein</div>
-                                <div class="macro-chip">2g/kg</div>
+                                <div class="macro-chip">30%</div>
                             </div>
-                            <div class="macro-value"><span id="protein-value">--</span>g</div>
+                            <div class="macro-value"><span id="protein-value">--</span><small>g</small></div>
                             <div class="macro-progress">
                                 <div class="macro-progress-bar"><div class="macro-progress-fill" id="protein-fill" style="width: 0%"></div></div>
                             </div>
-                            <div class="macro-desc">Essential for muscle repair &amp; growth</div>
+                            <div class="macro-desc">Essential for muscle repair and growth</div>
                         </div>
                         <div class="macro-item fat">
                             <div class="macro-top">
                                 <div class="macro-title">Fats</div>
-                                <div class="macro-chip">25%</div>
+                                <div class="macro-chip">30%</div>
                             </div>
-                            <div class="macro-value"><span id="fat-value">--</span>g</div>
+                            <div class="macro-value"><span id="fat-value">--</span><small>g</small></div>
                             <div class="macro-progress">
                                 <div class="macro-progress-bar"><div class="macro-progress-fill" id="fat-fill" style="width: 0%"></div></div>
                             </div>
@@ -382,35 +347,30 @@
                         <div class="macro-item carbs">
                             <div class="macro-top">
                                 <div class="macro-title">Carbs</div>
-                                <div class="macro-chip">Remaining</div>
+                                <div class="macro-chip">40%</div>
                             </div>
-                            <div class="macro-value"><span id="carbs-value">--</span>g</div>
+                            <div class="macro-value"><span id="carbs-value">--</span><small>g</small></div>
                             <div class="macro-progress">
                                 <div class="macro-progress-bar"><div class="macro-progress-fill" id="carbs-fill" style="width: 0%"></div></div>
                             </div>
                             <div class="macro-desc">Primary energy source</div>
                         </div>
                     </div>
-                </div>
+                </section>
 
                 <div id="carbs-warning" class="carbs-warning hidden" role="alert">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <circle cx="12" cy="12" r="10"/>
-                        <line x1="12" y1="8" x2="12" y2="12"/>
-                        <line x1="12" y1="16" x2="12.01" y2="16"/>
-                    </svg>
                     <span>Your carb intake is very low. Consider adjusting your calorie goal or protein intake.</span>
                 </div>
 
-                <div id="insights-section" class="insights hidden">
-                    <h3>Estimate notes</h3>
+                <section id="insights-section" class="insights hidden" aria-labelledby="insights-title">
+                    <div class="subhead"><h3 id="insights-title">Notes on this estimate</h3></div>
                     <div class="insights-grid" id="insights-grid"></div>
-                </div>
+                </section>
 
-                <section class="progress-card card" aria-labelledby="progress-title">
-                    <div class="macros-header">
-                        <h3 id="progress-title">Weight progress</h3>
-                        <p class="macros-subtitle">Entries stay on this device.</p>
+                <section class="progress" aria-labelledby="progress-title">
+                    <div class="subhead">
+                        <h3 id="progress-title">Weight trend</h3>
+                        <p>Weigh-ins stay on this device.</p>
                     </div>
                     <form id="weight-log-form" class="weight-log-form">
                         <label for="log-weight">Today's weight</label>
@@ -420,26 +380,42 @@
                     <p id="progress-summary" class="result-label">Add weigh-ins to see your trend.</p>
                     <svg id="weight-trend" class="weight-trend" role="img" aria-label="Weight trend chart" viewBox="0 0 600 120" preserveAspectRatio="none"></svg>
                     <div id="weight-history" class="weight-history" aria-live="polite"></div>
+
                     <div class="calibration-panel" aria-labelledby="calibration-title">
-                        <div class="calibration-heading"><span class="calibration-mark" aria-hidden="true">↗</span><div><h4 id="calibration-title">Tune your estimate with your real trend</h4><p>Use a weight trend and your average intake to estimate your personal maintenance calories.</p></div></div>
+                        <div class="calibration-heading">
+                            <div>
+                                <h4 id="calibration-title">Tune the estimate with your real trend</h4>
+                                <p>Use a weight trend and your average intake to estimate your personal maintenance calories.</p>
+                            </div>
+                        </div>
                         <form id="calibration-form" class="calibration-form">
                             <label for="average-intake">Average daily intake during this period</label>
-                            <div class="calibration-controls"><div class="input-with-unit"><input type="number" id="average-intake" min="500" max="8000" step="10" placeholder="e.g. 2,100" required><span class="unit-text">kcal/day</span></div><button type="submit" class="calibrate-btn">Estimate my maintenance</button></div>
+                            <div class="calibration-controls">
+                                <div class="input-with-unit"><input type="number" id="average-intake" min="500" max="8000" step="10" placeholder="e.g. 2100" required><span class="unit-text">kcal/day</span></div>
+                                <button type="submit" class="calibrate-btn">Estimate my maintenance</button>
+                            </div>
                         </form>
                         <p id="calibration-status" class="calibration-status" aria-live="polite">Log weight on at least 7 different days across 14 or more days to unlock a trend estimate.</p>
                         <div id="calibration-output" class="calibration-output hidden" aria-live="polite">
-                            <div><span class="calibration-label">Trend-adjusted maintenance</span><strong><span id="calibrated-tdee">--</span> <small>kcal/day</small></strong><p id="calibration-note"></p></div>
-                            <button type="button" id="apply-calibration" class="text-button">Use this for my targets ↗</button>
+                            <div>
+                                <span class="calibration-label">Trend-adjusted maintenance</span>
+                                <strong><span id="calibrated-tdee">--</span> <small>kcal/day</small></strong>
+                                <p id="calibration-note"></p>
+                            </div>
+                            <button type="button" id="apply-calibration" class="text-button">Use this for my targets</button>
                         </div>
                     </div>
-                    <button type="button" class="text-button" id="export-history">Export CSV</button>
-                    <button type="button" class="text-button" id="clear-history">Clear weight history</button>
+
+                    <div class="history-actions">
+                        <button type="button" class="text-button" id="export-history">Export CSV</button>
+                        <button type="button" class="text-button" id="clear-history">Clear weight history</button>
+                    </div>
                 </section>
             </div>
         </main>
 
         <footer class="app-footer">
-            <p>For adults 18+. Estimates are for general wellness, not diagnosis or medical advice. BMI is a screening measure and cannot distinguish muscle from fat. Consult a qualified healthcare professional before changing your diet, especially if pregnant or managing a health condition.</p>
+            <p class="footer-legal">For adults 18+. Estimates are for general wellness, not diagnosis or medical advice. BMI is a screening measure and cannot distinguish muscle from fat. Consult a qualified healthcare professional before changing your diet, especially if pregnant or managing a health condition.</p>
             <details class="source-notes">
                 <summary>How the numbers work</summary>
                 <p>BMI uses weight ÷ height². BMR uses Mifflin–St Jeor, or Katch–McArdle when body-fat percentage is entered; activity then estimates maintenance calories. A personal trend estimate uses at least 7 weigh-ins across 14+ days in the recent log and the average intake for those same dates.</p>

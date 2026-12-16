@@ -2,6 +2,8 @@
 
 Date: 28 November 2026
 
+> Note: The interface was redesigned after this audit (flat editorial layout; no cards, glass, pills, grid background, or icon set). The scores below describe the previous layout and have not been re-measured.
+
 ## Method
 
 - Ran `node test/fitcalc.test.js` (87 checks).
