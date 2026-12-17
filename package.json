@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "start": "node --disable-warning=ExperimentalWarning server.mjs",
-    "test": "node test/fitcalc.test.js && node --disable-warning=ExperimentalWarning --test test/api.test.mjs"
+    "test": "node test/fitcalc.test.js && node --disable-warning=ExperimentalWarning --test test/api.test.mjs test/db.test.mjs test/auth.test.mjs test/backup.test.mjs",
+    "backup": "node --disable-warning=ExperimentalWarning scripts/backup.mjs"
   },
   "engines": {
     "node": ">=24"

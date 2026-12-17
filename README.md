@@ -39,13 +39,18 @@ Auth is email and password. Passwords are hashed with scrypt, sessions use an Ht
 
 What the server does today:
 
-- Per-IP rate limits on API endpoints (in memory, so they reset when the process restarts).
-- A daily cap on Gemini meal scans (`MAX_DAILY_SCANS`).
-- Origin and Content-Type checks on state-changing requests (`ALLOWED_ORIGINS`).
-- A Content Security Policy and standard security headers (nosniff, referrer policy, permissions policy, frame-ancestors none, and HSTS when `TLS_TERMINATED=true`).
-- Request logging without request bodies or photos.
-- Graceful shutdown, and SQLite in WAL mode.
-- Gzip compression for text assets and immutable one-year caching for self-hosted fonts; HTML is sent `no-cache`.
+- Passwords are hashed with scrypt (N=32768, r=8, p=1, 16-byte salt, 64-byte key). Signing in upgrades a hash that was stored with an older work factor.
+- Sessions are random 32-byte tokens; only their SHA-256 hash is stored. The cookie is `HttpOnly` and `SameSite=Lax`, and adds `Secure` when `TLS_TERMINATED=true`. Sessions expire after `SESSION_DAYS` and changing the password signs out every other device.
+- Rate limits: 5 photo scans, 30 food searches, 20 barcode lookups and 60 syncs per minute; 30 auth actions per 15 minutes per IP; 5 failed-or-any logins per 15 minutes per email. Limits respond with `429` and `Retry-After`.
+- A daily cap on Gemini meal scans (`MAX_DAILY_SCANS`) and a 256 KB sync body limit, 3 MB photo limit, and 10 s header / 30 s request timeouts.
+- Origin and Content-Type checks on every state-changing request (`ALLOWED_ORIGINS`). No `Access-Control-Allow-Origin` header is ever sent, so other origins cannot read responses.
+- A Content Security Policy with `script-src 'self'; style-src 'self'` (no inline script or style), plus `X-Frame-Options: DENY`, `nosniff`, a referrer policy, `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy`, and HSTS when `TLS_TERMINATED=true`.
+- Every account and sync query is scoped by the session's user id, so a request cannot read or change another user's rows.
+- Request logging includes a request id, path, status, duration and a hashed IP; never bodies, photos, emails or tokens.
+- Graceful shutdown, SQLite in WAL mode with a 5 s busy timeout, and forward-only schema versioning (`PRAGMA user_version`).
+- Gzip compression for text assets, ETag revalidation, and immutable one-year caching for self-hosted fonts; HTML is sent `no-cache`.
+
+Backups and restores are described in [docs/OPERATIONS.md](docs/OPERATIONS.md). The full audit is in [docs/SECURITY-AUDIT.md](docs/SECURITY-AUDIT.md).
 
 The server does not terminate TLS itself. Bind it to loopback and put a TLS proxy in front before exposing it publicly.
 
@@ -66,8 +71,13 @@ docker compose up --build
 ## Zero-dependency trade-offs
 
 - SQLite is single-writer. That fits one app instance; running multiple instances would need a shared database such as Postgres and shared rate limiting, which are not included.
-- Rate limits and daily scan counts live in memory and reset on restart.
+- Rate limits and daily scan counts live in memory and reset on restart. They are per process, so they do not span instances.
 - There are no email flows (no verification, no password reset) because no email provider is wired in.
+- Password hashing uses scrypt from Node's standard library rather than Argon2id, which would require a native dependency.
+
+## Tests
+
+`npm test` runs the browser-logic suite, the HTTP/API suite, and the database, auth and backup suites (147 checks in total). They use in-memory or temporary databases and a fake provider layer, so no network calls and no real Gemini scans run.
 
 ## Repository layout
 
@@ -81,8 +91,9 @@ docker compose up --build
 ├── data/                                             # Licensed Indian recipe data + attribution
 ├── fonts/                                            # Self-hosted Archivo + Newsreader (SIL OFL)
 ├── training/                                         # Colab notebook and empty manifest template
-├── docs/                                             # Research, benchmark, and meal-scan notes
-├── test/                                             # Existing project checks
+├── docs/                                             # Research, benchmark, operations, and audit notes
+├── scripts/                                          # Backup utility
+├── test/                                             # Browser-logic, API, database, auth, and backup checks
 ├── Dockerfile, compose.yaml                          # Container deployment (loopback by default)
 ├── var/                                              # Runtime SQLite data (git-ignored)
 ├── .env.example                                      # Blank local configuration template
@@ -94,6 +105,8 @@ The training folder contains no private photos or completed manifest. Add those 
 ## Documentation
 
 - [Meal scan setup and limitations](docs/README-MEAL-SCAN.md)
+- [Operations: backups, restore, rollback](docs/OPERATIONS.md)
+- [Security audit and issue register](docs/SECURITY-AUDIT.md)
 - [Indian nutrition data research and licensing](docs/INDIAN-NUTRITION-DATA-RESEARCH.md)
 - [Website benchmark report](docs/BENCHMARK-REPORT.md)
 - [Colab training setup](training/README.md)

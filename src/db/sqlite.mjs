@@ -2,7 +2,11 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-const SCHEMA = `
+const SCHEMA_VERSION = 1;
+// Longer than the cache read TTLs (24h / 7d), so only unused rows are pruned.
+const PRUNE_MS = { barcode: 30 * 24 * 60 * 60 * 1000, search: 7 * 24 * 60 * 60 * 1000 };
+
+const SCHEMA_TABLES = `
 CREATE TABLE IF NOT EXISTS users (
     id TEXT PRIMARY KEY,
     email TEXT NOT NULL UNIQUE COLLATE NOCASE,
@@ -49,9 +53,13 @@ CREATE TABLE IF NOT EXISTS search_cache (
     payload TEXT NOT NULL,
     fetched_at INTEGER NOT NULL
 );
+`;
+
+const SCHEMA_INDEXES = `
 CREATE INDEX IF NOT EXISTS weigh_ins_user_seq ON weigh_ins(user_id, server_seq);
 CREATE INDEX IF NOT EXISTS meals_user_seq ON meals(user_id, server_seq);
 CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
+CREATE INDEX IF NOT EXISTS sessions_expires ON sessions(expires_at);
 `;
 
 // Fixed table/column names, so no caller value is ever interpolated into SQL.
@@ -102,9 +110,29 @@ export function openDatabase(filePath) {
     if (filePath !== ':memory:') mkdirSync(dirname(filePath), { recursive: true });
 
     const db = new DatabaseSync(filePath);
+    db.exec('PRAGMA busy_timeout = 5000');
     db.exec('PRAGMA foreign_keys = ON');
     if (filePath !== ':memory:') db.exec('PRAGMA journal_mode = WAL');
-    db.exec(SCHEMA);
+
+    const version = db.prepare('PRAGMA user_version').get().user_version;
+    if (version > SCHEMA_VERSION) {
+        db.close();
+        throw new Error('This database was created by a newer FitCalc version.');
+    }
+    if (version === 0) {
+        db.exec('BEGIN IMMEDIATE');
+        try {
+            db.exec(SCHEMA_TABLES);
+            db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
+            db.exec('COMMIT');
+        } catch (error) {
+            db.exec('ROLLBACK');
+            db.close();
+            throw error;
+        }
+    }
+    // Idempotent, so an older database missing an index is repaired on open.
+    db.exec(SCHEMA_INDEXES);
 
     const stmt = {
         userInsert: db.prepare(
@@ -132,6 +160,7 @@ export function openDatabase(filePath) {
         sessionDeleteOthers: db.prepare(
             'DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?'
         ),
+        sessionDeleteExpired: db.prepare('DELETE FROM sessions WHERE expires_at <= ?'),
 
         weighInList: db.prepare(
             `SELECT date, kg, updated_at, deleted FROM weigh_ins
@@ -188,8 +217,14 @@ export function openDatabase(filePath) {
             get: db.prepare(`SELECT payload, fetched_at FROM ${table} WHERE ${keyColumn} = ?`),
             set: db.prepare(
                 `INSERT OR REPLACE INTO ${table} (${keyColumn}, payload, fetched_at) VALUES (?, ?, ?)`
-            )
+            ),
+            prune: db.prepare(`DELETE FROM ${table} WHERE fetched_at < ?`)
         };
+    }
+
+    // One-time prune at open; no timer, and the cutoffs are longer than the read TTLs.
+    for (const [kind, entry] of Object.entries(cacheStmts)) {
+        entry.prune.run(Date.now() - PRUNE_MS[kind]);
     }
 
     function cacheStatements(kind) {
@@ -233,6 +268,9 @@ export function openDatabase(filePath) {
         },
         deleteOthers(userId, keepTokenHash) {
             stmt.sessionDeleteOthers.run(userId, keepTokenHash);
+        },
+        deleteExpired(nowMs) {
+            stmt.sessionDeleteExpired.run(nowMs);
         }
     };
 

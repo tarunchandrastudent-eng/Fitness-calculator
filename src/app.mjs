@@ -29,7 +29,9 @@ export function createApp({ config, db, providers, now = Date.now, log = console
     const scanLimiter = createLimiter({ limit: 5, windowMs: 60_000, now });
     const searchLimiter = createLimiter({ limit: 30, windowMs: 60_000, now });
     const barcodeLimiter = createLimiter({ limit: 20, windowMs: 60_000, now });
-    const authLimiter = createLimiter({ limit: 10, windowMs: 15 * 60_000, now });
+    // Per-IP ceiling stays generous enough for a shared office/home address; the
+    // per-email limit below is what actually blocks password guessing.
+    const authLimiter = createLimiter({ limit: 30, windowMs: 15 * 60_000, now });
     const loginEmailLimiter = createLimiter({ limit: 5, windowMs: 15 * 60_000, now });
     const syncLimiter = createLimiter({ limit: 60, windowMs: 60_000, now });
     const dailyScans = createDailyCap({ limit: config.maxDailyScans, now });
@@ -70,6 +72,7 @@ export function createApp({ config, db, providers, now = Date.now, log = console
         let pathname = '/';
 
         applySecurityHeaders(response, config);
+        response.setHeader('x-request-id', requestId);
         response.on('finish', () => {
             if (!log || typeof log.info !== 'function') return;
             log.info(JSON.stringify({
@@ -157,7 +160,7 @@ export function createApp({ config, db, providers, now = Date.now, log = console
             if (pathname === '/api/auth/login' && method === 'POST') {
                 if (!guard(authLimiter, key, response)) return;
                 const body = await readJson(request, 8 * 1024);
-                const email = String(body.email || '').trim().toLowerCase();
+                const email = String(body.email || '').trim().toLowerCase().slice(0, 254);
                 if (!guard(loginEmailLimiter, email || 'missing', response)) return;
                 const result = await auth.login({ email, password: body.password });
                 setSessionCookie(response, result.token, config);
@@ -166,7 +169,7 @@ export function createApp({ config, db, providers, now = Date.now, log = console
 
             if (pathname === '/api/auth/logout' && method === 'POST') {
                 auth.logout(token);
-                clearSessionCookie(response);
+                clearSessionCookie(response, config);
                 return sendJson(response, 200, { ok: true });
             }
 
@@ -188,7 +191,7 @@ export function createApp({ config, db, providers, now = Date.now, log = console
                 if (!guard(authLimiter, key, response)) return;
                 const body = await readJson(request, 8 * 1024);
                 await auth.deleteAccount(token, { password: body.password });
-                clearSessionCookie(response);
+                clearSessionCookie(response, config);
                 return sendJson(response, 200, { ok: true });
             }
 
