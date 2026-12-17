@@ -327,7 +327,18 @@
         if (data.bmi < 18.5 || data.bmi >= 30) insights.push({ title: 'BMI context', text: 'BMI is a screening measure, not a diagnosis, and cannot tell muscle from fat. The ranges shown are WHO adult thresholds; South Asian and some other groups may use lower ones. A clinician can interpret your result alongside other information.' });
         if (data.bmi >= 35) insights.push({ title: 'Waist measurement', text: 'Waist-to-height is harder to interpret when BMI is 35 or above. Ask a doctor or dietitian for individual context.' });
         if (data.tdeeSource === 'trend') insights.push({ title: 'Your trend-based estimate', text: 'This estimate uses the change in your logged weight and the average calories you entered. Water shifts and logging errors can affect the result.' });
-        $('insights-grid').innerHTML = insights.map((item) => `<div class="insight-item"><strong>${item.title}</strong><span>${item.text}</span></div>`).join('');
+        const grid = $('insights-grid');
+        grid.textContent = '';
+        insights.forEach((item) => {
+            const box = document.createElement('div');
+            box.className = 'insight-item';
+            const title = document.createElement('strong');
+            title.textContent = item.title;
+            const text = document.createElement('span');
+            text.textContent = item.text;
+            box.append(title, text);
+            grid.append(box);
+        });
         $('insights-section').classList.remove('hidden');
         resultsSection.classList.remove('hidden');
         $('reset-btn').classList.remove('hidden');
@@ -675,7 +686,8 @@
 
     // Privacy and data ---------------------------------------------------
     $('delete-local-data').addEventListener('click', () => {
-        if (!window.confirm('Delete everything FitCalc saved in this browser: your details, weight log, food log and saved estimate? This cannot be undone.')) return;
+        if (!window.confirm('Delete everything FitCalc saved in this browser: your details, weight log, food log and saved estimate? This cannot be undone. If you are signed in, your account copy is not deleted and loads again next visit.')) return;
+        window.dispatchEvent(new Event('fitcalc:local-data-cleared'));
         ['fitcalc-results', historyKey, averageIntakeKey, 'fitcalc-meal-log-v1'].forEach(safeRemove);
         dataChanged();
         calibrationEstimate = null;
@@ -723,8 +735,15 @@
             // Tell returning users where their numbers are, instead of leaving them at the top.
             const days = Math.max(0, Math.round((Date.now() - saved.timestamp) / 86400000));
             const when = days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`;
-            $('resume-note').innerHTML = `<span>Estimate saved ${when}.</span> <a href="#results-section">Review your targets</a>`;
-            $('resume-note').classList.remove('hidden');
+            const note = $('resume-note');
+            note.textContent = '';
+            const savedNote = document.createElement('span');
+            savedNote.textContent = `Estimate saved ${when}.`;
+            const reviewLink = document.createElement('a');
+            reviewLink.href = '#results-section';
+            reviewLink.textContent = 'Review your targets';
+            note.append(savedNote, ' ', reviewLink);
+            note.classList.remove('hidden');
         } else if (saved) safeRemove('fitcalc-results');
     } catch (_) { safeRemove('fitcalc-results'); }
     updatePace();

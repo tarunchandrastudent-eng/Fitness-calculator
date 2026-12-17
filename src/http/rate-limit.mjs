@@ -30,6 +30,10 @@ export function createLimiter({ limit, windowMs, now = Date.now }) {
             }
             bucket.count += 1;
             return { allowed: true, retryAfter: 0 };
+        },
+        // A successful sign-in clears that key so only failures count toward a lockout.
+        reset(key) {
+            buckets.delete(String(key));
         }
     };
 }

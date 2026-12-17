@@ -161,8 +161,11 @@ export function createApp({ config, db, providers, now = Date.now, log = console
                 if (!guard(authLimiter, key, response)) return;
                 const body = await readJson(request, 8 * 1024);
                 const email = String(body.email || '').trim().toLowerCase().slice(0, 254);
-                if (!guard(loginEmailLimiter, email || 'missing', response)) return;
+                // Keyed by email and IP so one attacker cannot lock a victim out from elsewhere.
+                const loginKey = `${email}|${key}`;
+                if (!guard(loginEmailLimiter, loginKey, response)) return;
                 const result = await auth.login({ email, password: body.password });
+                loginEmailLimiter.reset(loginKey);
                 setSessionCookie(response, result.token, config);
                 return sendJson(response, 200, { user: result.user });
             }

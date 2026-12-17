@@ -141,8 +141,9 @@
     }
 
     function normalizeDraft(data) {
-        const items = (data.items || []).map((item) => {
-            const candidates = Array.isArray(item.candidates) ? item.candidates : [];
+        // Cap what one response can add to the page.
+        const items = (data.items || []).slice(0, 30).map((item) => {
+            const candidates = Array.isArray(item.candidates) ? item.candidates.slice(0, 20) : [];
             const grams = Number(item.amountGrams) || 100;
             return {
                 ...item, candidates, selectedId: candidates[0]?.id || '', amountGrams: grams,
@@ -234,7 +235,7 @@
                     if (!response.ok) throw new Error(data.error || 'Search failed.');
                     if (!data.candidates?.length) { $('meal-search-status').textContent = 'No match found. Try a simpler food name, or add your own entry below.'; return; }
                     draft.items[index].candidates = data.candidates;
-                    draft.items[index].selectedId = data.candidates[0].id;
+                    draft.items[index].selectedId = data.candidates[0]?.id || '';
                     renderItemRows(); recomputeDraft();
                     $('meal-search-status').textContent = `Matches updated for “${draft.items[index].name}”. Check the food and grams.`;
                 } catch (error) {
@@ -541,7 +542,8 @@
             const data = await response.json();
             if (!response.ok) throw new Error(data.error || 'Product lookup failed.');
             if (!draft) draft = { mealName: data.mealName || 'Packaged food', note: 'Label lookup · starting portion is 100 g; adjust it to the amount eaten.', confidence: 'label data', items: [] };
-            draft.items.push({ ...data.item, baseGrams: 100, rangeLowGrams: 100, rangeHighGrams: 100, candidates: data.item.candidates, selectedId: data.item.candidates[0]?.id || '' });
+            const candidates = Array.isArray(data.item?.candidates) ? data.item.candidates : [];
+            draft.items.push({ ...data.item, baseGrams: 100, rangeLowGrams: 100, rangeHighGrams: 100, candidates, selectedId: candidates[0]?.id || '' });
             $('meal-barcode').value = '';
             showStatus('Found the package label. Check the amount in grams before adding.', 'ready');
             showDraft();
@@ -604,6 +606,8 @@
 
     $('meal-clear-draft').addEventListener('click', () => clearDraft());
     window.addEventListener('fitcalc:targets-updated', renderDailyLog);
+    // A local wipe also cancels a pending Undo, so a removed meal cannot come back.
+    window.addEventListener('fitcalc:local-data-cleared', () => { undoState = null; clearTimeout(undoTimer); renderDailyLog(); });
     window.addEventListener('storage', (event) => { if (event.key === storageKey || event.key === 'fitcalc-results') { renderDailyLog(); if (draft) recomputeDraft(); } });
     checkService();
     renderDailyLog();

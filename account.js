@@ -16,6 +16,7 @@
     const signedInBox = $('account-signed-in');
     let user = null;
     let meta = null;
+    let storageFull = false;
     let syncing = false;
     let queued = false;
     let debounceTimer = null;
@@ -55,34 +56,47 @@
     function loadMeta() {
         try {
             const stored = JSON.parse(safeGet(metaKey) || 'null');
-            if (stored && typeof stored === 'object' && stored.entries && stored.seen && stored.seen.weights && stored.seen.meals) return stored;
+            if (stored && typeof stored === 'object' && stored.entries && stored.seen && stored.seen.weights && stored.seen.meals) {
+                // Null-prototype maps so a record id like __proto__ stays a plain key.
+                stored.seen.weights = Object.assign(Object.create(null), stored.seen.weights);
+                stored.seen.meals = Object.assign(Object.create(null), stored.seen.meals);
+                return stored;
+            }
         } catch (_) {}
         return null;
     }
-    function saveMeta() { if (meta) safeSet(metaKey, JSON.stringify(meta)); }
+    function saveMeta() {
+        if (!meta) return false;
+        const ok = safeSet(metaKey, JSON.stringify(meta));
+        storageFull = !ok;
+        return ok;
+    }
 
-    // A different account (or none) starts from what this device already has, uploaded once.
-    function baseline(email) {
-        const now = Date.now();
-        meta = { user: email, cursor: 0, entries: {}, seen: { weights: {}, meals: {} } };
+    // Never stamp a change behind the server clock, so a slow device clock cannot lose an edit.
+    function nextStamp() { return Math.max(Date.now(), (Number(meta.clock) || 0) + 1); }
+
+    // upload: false keeps records already in this browser out of a different account.
+    function baseline(email, upload) {
+        const stamp = upload ? Date.now() : 0;
+        meta = { user: email, cursor: 0, clock: 0, entries: {}, seen: { weights: Object.create(null), meals: Object.create(null) } };
         readArray(weightKey).forEach((entry) => {
             if (!validWeight(entry)) return;
             meta.seen.weights[entry.date] = Number(entry.kg);
-            meta.entries[weightPrefix + entry.date] = { updatedAt: now, deleted: false, dirty: true };
+            meta.entries[weightPrefix + entry.date] = { updatedAt: stamp, deleted: false, dirty: upload };
         });
         readArray(mealKey).forEach((meal) => {
             if (!validMeal(meal)) return;
             meta.seen.meals[meal.id] = JSON.stringify(meal);
-            meta.entries[mealPrefix + meal.id] = { updatedAt: now, deleted: false, dirty: true };
+            meta.entries[mealPrefix + meal.id] = { updatedAt: stamp, deleted: false, dirty: upload };
         });
         saveMeta();
     }
 
     function collectChanges() {
         if (!meta) return;
-        const now = Date.now();
-        const weights = {};
-        const meals = {};
+        const now = nextStamp();
+        const weights = Object.create(null);
+        const meals = Object.create(null);
         readArray(weightKey).forEach((entry) => {
             if (!validWeight(entry)) return;
             weights[entry.date] = Number(entry.kg);
@@ -148,6 +162,7 @@
 
         incomingWeights.forEach((incoming) => {
             if (!incoming || !/^\d{4}-\d{2}-\d{2}$/.test(incoming.date || '')) return;
+            if (!Number.isInteger(incoming.updatedAt) || incoming.updatedAt <= 0) return;
             const key = weightPrefix + incoming.date;
             const local = meta.entries[key];
             if (local && local.updatedAt > incoming.updatedAt) return;
@@ -165,7 +180,8 @@
         });
 
         incomingMeals.forEach((incoming) => {
-            if (!incoming || !incoming.id) return;
+            if (!incoming || typeof incoming.id !== 'string' || !/^[A-Za-z0-9_-]{1,80}$/.test(incoming.id)) return;
+            if (!Number.isInteger(incoming.updatedAt) || incoming.updatedAt <= 0) return;
             const key = mealPrefix + incoming.id;
             const local = meta.entries[key];
             if (local && local.updatedAt > incoming.updatedAt) return;
@@ -187,6 +203,7 @@
         if (weightsWritten) { safeSet(weightKey, JSON.stringify(weights)); changed.add(weightKey); }
         if (mealsWritten) { safeSet(mealKey, JSON.stringify(meals)); changed.add(mealKey); }
         meta.cursor = Number.isFinite(Number(response.cursor)) ? Number(response.cursor) : meta.cursor;
+        if (Number.isFinite(Number(response.serverTime))) meta.clock = Math.max(Number(meta.clock) || 0, Number(response.serverTime));
         saveMeta();
         return changed;
     }
@@ -214,7 +231,7 @@
                 repeat = Boolean(response.hasMore) || pushed.more;
                 rounds += 1;
             }
-            setStatus('Synced just now.');
+            setStatus(storageFull ? 'Synced, but this browser is out of storage — sync may pause.' : 'Synced just now.');
         } catch (_) {
             setStatus(navigator.onLine
                 ? 'Sync failed — your changes are saved in this browser and will retry.'
@@ -236,9 +253,19 @@
         user = nextUser;
         showUser();
         const stored = loadMeta();
-        if (stored && stored.user === user.email) meta = stored;
-        else baseline(user.email);
+        let notice = '';
+        if (stored && stored.user === user.email) {
+            meta = stored;
+        } else if (stored && (readArray(weightKey).length || readArray(mealKey).length)) {
+            // Never move one account's local records into another account without asking.
+            const upload = window.confirm(`This browser already has weigh-ins or meals saved from ${stored.user}. Upload them to ${user.email}? Choose Cancel to keep them on this device only.`);
+            baseline(user.email, upload);
+            if (!upload) notice = 'Signed in. Records already in this browser were not uploaded to this account.';
+        } else {
+            baseline(user.email, true);
+        }
         await sync();
+        if (notice) setStatus(notice);
     }
 
     async function submitCredentials(path) {
@@ -341,6 +368,14 @@
         collectChanges();
         clearTimeout(debounceTimer);
         debounceTimer = setTimeout(sync, 800);
+    });
+    // A local wipe must not turn into delete tombstones for the account copy.
+    window.addEventListener('fitcalc:local-data-cleared', () => {
+        safeRemove(metaKey);
+        meta = null;
+        setStatus(user
+            ? 'Local data deleted. Your account copy stays and will load again next visit.'
+            : 'All local FitCalc data deleted.');
     });
     window.addEventListener('online', () => { if (user) sync(); });
     document.addEventListener('visibilitychange', () => {
