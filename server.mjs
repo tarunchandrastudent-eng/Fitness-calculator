@@ -2,10 +2,29 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const staticFiles = new Set(['index.html', 'style.css', 'meal-scan.css', 'script.js', 'meal-scan.js', 'manifest.json']);
-const contentTypes = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8' };
+const contentTypes = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.woff2': 'font/woff2' };
+const compressible = new Set(['.html', '.css', '.js', '.json']);
+
+function serveAsset(response, fileName, body, method) {
+    const type = extname(fileName);
+    const headers = {
+        'content-type': contentTypes[type],
+        'x-content-type-options': 'nosniff',
+        'cache-control': fileName.endsWith('.html') ? 'no-cache' : type === '.woff2' ? 'public, max-age=31536000, immutable' : 'public, max-age=300'
+    };
+    let payload = body;
+    if (compressible.has(type) && method !== 'HEAD') {
+        payload = gzipSync(body);
+        headers['content-encoding'] = 'gzip';
+        headers.vary = 'accept-encoding';
+    }
+    response.writeHead(200, headers);
+    response.end(method === 'HEAD' ? undefined : payload);
+}
 
 async function loadEnvFile() {
     try {
@@ -100,7 +119,7 @@ function loadIndianFoodRows(csv) {
 
 const normalizeFoodName = (value) => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
-function searchIndianFoods(query) {
+function searchIndianFoods(query, limit = 3) {
     const normalizedQuery = normalizeFoodName(query);
     if (!normalizedQuery) return [];
     const preparationOrder = { home: 0, restaurant: 1, dhaba: 2 };
@@ -112,7 +131,7 @@ function searchIndianFoods(query) {
     const longestMatch = Math.max(0, ...matches.map((food) => normalizeFoodName(food.dish).length));
     return matches.filter((food) => normalizeFoodName(food.dish).length === longestMatch)
         .sort((a, b) => preparationOrder[a.preparation] - preparationOrder[b.preparation])
-        .slice(0, 3)
+        .slice(0, limit)
         .map((food) => ({
             id: `katori-${food.slug}-${food.preparation}`,
             label: `${food.dish} · ${food.preparation} · ${food.serving}`,
@@ -254,7 +273,8 @@ async function lookupPackagedFood(barcode) {
     });
     if (!response.ok) throw Object.assign(new Error('The product database is temporarily unavailable.'), { status: 502 });
     const payload = await response.json();
-    if (payload.status !== 1 || !payload.product?.product_name) throw Object.assign(new Error('That barcode was not found. Check the number or add the package label as a note.'), { status: 404 });
+    // v3 answers status: "success"; older v2 answered status: 1.
+    if (!payload.product?.product_name) throw Object.assign(new Error('That barcode was not found. Check the number or add the package label as a note.'), { status: 404 });
     const product = payload.product;
     return {
         mealName: product.product_name,
@@ -305,6 +325,17 @@ async function handle(request, response) {
         });
     }
     if (request.method === 'POST' && url.pathname === '/api/meal-scan') return await scanMeal(request, response);
+    if (request.method === 'GET' && url.pathname === '/api/food-search') {
+        const query = String(url.searchParams.get('q') || '').trim();
+        if (query.length < 2 || query.length > 60) return sendJson(response, 400, { error: 'Search needs 2–60 characters.' });
+        const indian = searchIndianFoods(query, 5);
+        let fdc = [];
+        if (process.env.FDC_API_KEY && indian.length < 8) {
+            try { fdc = await searchFdc(query); }
+            catch (error) { if (!indian.length) throw error; }
+        }
+        return sendJson(response, 200, { candidates: [...indian, ...fdc].slice(0, 8) });
+    }
     if (request.method === 'POST' && url.pathname === '/api/product-lookup') {
         const body = await readJson(request, 8 * 1024);
         return sendJson(response, 200, await lookupPackagedFood(body.barcode));
@@ -312,11 +343,10 @@ async function handle(request, response) {
     if (request.method !== 'GET' && request.method !== 'HEAD') return sendJson(response, 405, { error: 'Method not allowed.' });
     const requested = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname.slice(1));
     const fileName = normalize(requested).replace(/^([.][.][/\\])+/, '');
-    if (!staticFiles.has(fileName)) return sendJson(response, 404, { error: 'Not found.' });
+    if (!staticFiles.has(fileName) && !/^fonts[\\/][A-Za-z0-9._-]+\.woff2$/.test(fileName)) return sendJson(response, 404, { error: 'Not found.' });
     try {
         const body = await readFile(join(root, fileName));
-        response.writeHead(200, { 'content-type': contentTypes[extname(fileName)], 'x-content-type-options': 'nosniff', 'cache-control': fileName.endsWith('.html') ? 'no-cache' : 'public, max-age=300' });
-        response.end(request.method === 'HEAD' ? undefined : body);
+        serveAsset(response, fileName, body, request.method);
     } catch {
         sendJson(response, 404, { error: 'Not found.' });
     }

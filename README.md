@@ -16,6 +16,10 @@ FitCalc is a lightweight BMI and daily-calorie calculator with a meal-photo scan
 
 `GEMINI_API_KEY` enables meal photo analysis. `FDC_API_KEY` is optional and adds broader nutrition matches. Do not commit `.env` or paste API keys into frontend files.
 
+## Serving, compression and caching
+
+`server.mjs` gzip-compresses text assets (HTML, CSS, JS, JSON) when the client accepts it and serves the self-hosted font files in `fonts/` with immutable one-year caching. HTML is sent `no-cache`. There is no CDN or TLS, and the server has no rate limiting or security headers yet — bind it to loopback only and complete the P3 hardening in `docs/AUDIT-AND-REDESIGN-STRATEGY.md` before any public deployment.
+
 ## Repository layout
 
 ```text
@@ -24,6 +28,7 @@ FitCalc is a lightweight BMI and daily-calorie calculator with a meal-photo scan
 ├── server.mjs                                        # Local API server
 ├── meal-scan.js, meal-scan.css                       # Meal scan UI
 ├── data/                                             # Licensed Indian recipe data + attribution
+├── fonts/                                            # Self-hosted Archivo + Newsreader (SIL OFL)
 ├── training/                                         # Colab notebook and empty manifest template
 ├── docs/                                             # Research, benchmark, and meal-scan notes
 ├── test/                                             # Existing project checks

@@ -536,6 +536,87 @@ test('No alert() in JS', () => {
     assert(!/\balert\(/.test(js), 'Found alert() usage — use toasts instead');
 });
 
+// ── Product guarantees added in the redesign ────────────────────────────────
+
+const mealJs = fs.readFileSync(path.join(projectRoot, 'meal-scan.js'), 'utf8');
+const serverJs = fs.readFileSync(path.join(projectRoot, 'server.mjs'), 'utf8');
+const mealCss = fs.readFileSync(path.join(projectRoot, 'meal-scan.css'), 'utf8');
+
+test('HTML: has a skip link and a main landmark', () => {
+    assert(/class="skip-link" href="#(main|calculator)"/.test(html), 'Missing skip link');
+    assert(/<main\b/.test(html), 'Missing main landmark');
+});
+
+test('HTML: every invalid field can be linked from the error summary', () => {
+    const described = [...html.matchAll(/aria-describedby="([^"]+)"/g)].flatMap((m) => m[1].split(' '));
+    for (const error of ['age-error', 'gender-error', 'weight-error', 'height-cm-error', 'activity-error', 'goal-error']) {
+        assert(described.includes(error), `${error} is not referenced by its input`);
+        assert(new RegExp(`id="${error}"`).test(html), `${error} element is missing`);
+    }
+});
+
+test('HTML: print summary lives outside the page container', () => {
+    assert(/<\/div>\s*<section id="print-summary"/.test(html), 'print summary must sit outside .container');
+});
+
+test('HTML: fonts are self-hosted and no tracker script is present', () => {
+    assert(!/fonts\.googleapis|fonts\.gstatic/.test(html), 'External font host still referenced');
+    assert(!/<link[^>]+preload[^>]+\.woff2/.test(html), 'Unused font preload competes with first paint');
+    assert(!/googletagmanager|google-analytics|gtag\(/.test(html), 'Analytics script found despite privacy claim');
+});
+
+test('CSS: self-hosted font faces replace the theme-label hack', () => {
+    assert(/@font-face/.test(css) && /url\('fonts\/archivo-latin\.woff2'\)/.test(css), 'Archivo is not self-hosted');
+    assert(!/theme-toggle-label::after/.test(css), 'Theme label still uses a CSS pseudo-element');
+});
+
+test('CSS: print mode hides the app and shows the summary', () => {
+    const printBlock = css.slice(css.indexOf('@media print'));
+    assert(/\.container[^{]*\{[^}]*display:\s*none/.test(printBlock), 'Print mode does not hide the app shell');
+    assert(/#print-summary\s*\{[^}]*display:\s*block/.test(printBlock), 'Print mode does not show the summary');
+});
+
+test('JS: results go stale instead of silently changing', () => {
+    assert(/stale-note/.test(js) && /calibrationStale/.test(js), 'Missing stale-results handling');
+    assert(/Update my targets/.test(js), 'Missing update label after edits');
+});
+
+test('JS: inches round up at 12 and stay within 0–11', () => {
+    assert(/% 12/.test(js), 'Missing inches wrap');
+    assert(/Math\.round/.test(js), 'Missing inches rounding');
+});
+
+test('JS: weight history can be exported, backed up, restored and cleared', () => {
+    for (const id of ['export-history', 'backup-history', 'import-history', 'clear-history']) {
+        assert(new RegExp(`\\$\\('${id}'\\)`).test(js), `Missing ${id} handler`);
+    }
+    assert(/text\/csv/.test(js) && /application\/json/.test(js), 'Missing export formats');
+});
+
+test('JS: destructive actions confirm before deleting', () => {
+    assert(/confirm\(/.test(js), 'Delete actions must ask for confirmation');
+    assert(/delete-local-data/.test(js), 'Missing delete-all handler');
+});
+
+test('Meal scan: cancel, rematch and manual entry are wired', () => {
+    assert(/AbortController/.test(mealJs) && /scanController\.abort\(\)/.test(mealJs), 'Scan cannot be cancelled');
+    assert(/\/api\/food-search\?q=/.test(mealJs), 'Missing food rematch search');
+    assert(/meal-manual-form/.test(mealJs) && /manual-calories/.test(mealJs), 'Missing manual food entry');
+    assert(/rangeGrams/.test(mealJs), 'Portion range does not follow gram edits');
+});
+
+test('Server: food search, compression and font allowlist exist', () => {
+    assert(/\/api\/food-search/.test(serverJs), 'Missing food-search endpoint');
+    assert(/gzipSync/.test(serverJs), 'Static assets are not compressed');
+    assert(/fonts\[\\\\\/\]/.test(serverJs), 'Font files are not served');
+});
+
+test('Meal CSS: capture, history and manual blocks have styles', () => {
+    for (const cls of ['.meal-capture', '.meal-day-group', '.meal-manual-grid', '.meal-rematch']) {
+        assert(mealCss.includes(cls), `Missing styles for ${cls}`);
+    }
+});
+
 // ═════════════════════════════════════════════════════════════════════════════
 // 5. END-TO-END SCENARIO TESTS (simulated)
 // ═════════════════════════════════════════════════════════════════════════════

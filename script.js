@@ -1,4 +1,4 @@
-/* FitCalc Pro: calorie estimates, macro targets, and private progress tracking. */
+/* FitCalc: calorie estimates, macro targets, and private progress tracking. */
 (function () {
     'use strict';
 
@@ -10,24 +10,31 @@
     const imperialHeight = $('height-group-imperial');
     const resultsSection = $('results-section');
     const formError = $('error-message');
+    const errorText = $('error-text');
+    const errorList = $('error-list');
+    const calculateButton = $('calculate-btn');
+    const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const scrollBehavior = () => reduceMotion() ? 'auto' : 'smooth';
     let unit = 'metric';
     let lastResults = null;
 
     const safeGet = (key) => { try { return localStorage.getItem(key); } catch (_) { return null; } };
-    const safeSet = (key, value) => { try { localStorage.setItem(key, value); } catch (_) {} };
+    const safeSet = (key, value) => { try { localStorage.setItem(key, value); return true; } catch (_) { return false; } };
     const safeRemove = (key) => { try { localStorage.removeItem(key); } catch (_) {} };
 
-    // Theme
+    // Theme: the head script applies the stored or system theme before paint.
     const themeKey = 'fitcalc-theme';
     function setTheme(theme) {
         document.documentElement.dataset.theme = theme;
         document.documentElement.className = theme === 'dark' ? 'theme-dark' : 'theme-light';
-        $('theme-toggle').setAttribute('aria-pressed', String(theme === 'dark'));
-        $('theme-toggle').setAttribute('aria-label', `Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`);
-        $('theme-toggle').title = `Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`;
+        const toggle = $('theme-toggle');
+        toggle.setAttribute('aria-pressed', String(theme === 'dark'));
+        toggle.querySelector('.theme-toggle-label').textContent = theme === 'dark' ? 'Light' : 'Dark';
+        toggle.title = `Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`;
         safeSet(themeKey, theme);
     }
-    setTheme(safeGet(themeKey) || 'light');
+    const storedTheme = safeGet(themeKey);
+    setTheme(storedTheme === 'dark' || storedTheme === 'light' ? storedTheme : (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'));
     $('theme-toggle').addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
 
     function toast(message) {
@@ -39,6 +46,15 @@
         host.appendChild(item);
         setTimeout(() => item.remove(), 3500);
     }
+
+    // Units --------------------------------------------------------------
+    function cmToFeetInches(cm) {
+        const total = cm / 2.54;
+        let feet = Math.floor(total / 12);
+        let inches = Math.round(total % 12);
+        if (inches === 12) { feet += 1; inches = 0; }
+        return { feet, inches };
+    }
     function setUnit(next, convert = true) {
         if (unit === next) return;
         if (convert) {
@@ -49,7 +65,7 @@
             const waist = Number($('waist').value);
             if (unit === 'metric') {
                 if (w) $('weight').value = (w * 2.20462).toFixed(1);
-                if (cm) { const total = cm / 2.54; $('height-ft').value = Math.floor(total / 12); $('height-in').value = Math.round(total % 12); }
+                if (cm) { const conv = cmToFeetInches(cm); $('height-ft').value = conv.feet; $('height-in').value = conv.inches; }
                 if (waist) $('waist').value = (waist / 2.54).toFixed(1);
             } else {
                 if (w) $('weight').value = (w / 2.20462).toFixed(1);
@@ -63,6 +79,8 @@
         unitImperial.classList.toggle('active', imperial);
         unitMetric.setAttribute('aria-checked', String(!imperial));
         unitImperial.setAttribute('aria-checked', String(imperial));
+        unitMetric.tabIndex = imperial ? -1 : 0;
+        unitImperial.tabIndex = imperial ? 0 : -1;
         metricHeight.classList.toggle('hidden', imperial);
         imperialHeight.classList.toggle('hidden', !imperial);
         $('weight-unit').textContent = imperial ? 'lbs' : 'kg';
@@ -74,33 +92,142 @@
         $('waist-unit').textContent = imperial ? 'in' : 'cm';
         $('waist').min = imperial ? '16' : '40';
         $('waist').max = imperial ? '79' : '200';
+        clearErrors();
+        updateLiveBmi();
+        // Rendered results follow the unit switch instead of going stale.
+        if (lastResults) { lastResults.unit = unit; renderResults(lastResults); }
     }
     unitMetric.addEventListener('click', () => setUnit('metric'));
     unitImperial.addEventListener('click', () => setUnit('imperial'));
+    // Native radio-group keyboard pattern: arrows move selection and focus.
+    $('unit-toggle').addEventListener('keydown', (event) => {
+        if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
+        event.preventDefault();
+        const next = unit === 'metric' ? 'imperial' : 'metric';
+        setUnit(next);
+        (next === 'metric' ? unitMetric : unitImperial).focus();
+    });
 
-    function showError(message) {
-        $('error-text').textContent = message;
+    // Validation ---------------------------------------------------------
+    const errorFields = {
+        age: { control: 'age', error: 'age-error' },
+        gender: { control: 'gender', error: 'gender-error' },
+        weight: { control: 'weight', error: 'weight-error' },
+        heightCm: { control: 'height-cm', error: 'height-cm-error' },
+        heightFt: { control: 'height-ft', error: 'height-ft-error' },
+        heightIn: { control: 'height-in', error: 'height-in-error' },
+        activity: { control: 'activity', error: 'activity-error' },
+        goal: { control: 'goal', error: 'goal-error' },
+        bodyFat: { control: 'body-fat', error: 'body-fat-error' },
+        waist: { control: 'waist', error: 'waist-error' }
+    };
+    function validateFields() {
+        const errors = [];
+        const add = (field, message) => errors.push({ ...errorFields[field], field, message });
+        const value = (id) => $(id).value.trim();
+        const imperial = unit === 'imperial';
+
+        const age = value('age');
+        if (!age) add('age', 'Enter your age in years.');
+        else if (!Number.isInteger(Number(age))) add('age', 'Use a whole number of years.');
+        else if (Number(age) < 18 || Number(age) > 100) add('age', 'This calculator is for adults aged 18 to 100.');
+
+        if (!['male', 'female'].includes($('gender').value)) add('gender', 'Choose the sex used by the formula.');
+
+        const weight = value('weight');
+        if (!weight) add('weight', 'Enter your weight.');
+        else if (!Number.isFinite(Number(weight)) || (imperial ? Number(weight) < 66 || Number(weight) > 660 : Number(weight) < 30 || Number(weight) > 300)) {
+            add('weight', imperial ? 'Enter a weight between 66 and 660 lb.' : 'Enter a weight between 30 and 300 kg.');
+        }
+
+        if (imperial) {
+            const feet = value('height-ft');
+            const inches = value('height-in');
+            if (!feet) add('heightFt', 'Enter your height in feet.');
+            else if (!Number.isInteger(Number(feet)) || Number(feet) < 3 || Number(feet) > 8) add('heightFt', 'Enter whole feet between 3 and 8.');
+            if (inches && (!Number.isInteger(Number(inches)) || Number(inches) < 0 || Number(inches) > 11)) add('heightIn', 'Inches must be a whole number from 0 to 11.');
+            const totalCm = ((Number(feet) || 0) * 12 + (Number(inches) || 0)) * 2.54;
+            if (!errors.some((item) => item.field === 'heightFt' || item.field === 'heightIn') && (totalCm < 100 || totalCm > 250)) add('heightFt', 'Enter a height between 3 ft 3 in and 8 ft 2 in.');
+        } else {
+            const height = value('height-cm');
+            if (!height) add('heightCm', 'Enter your height in centimetres.');
+            else if (!Number.isFinite(Number(height)) || Number(height) < 100 || Number(height) > 250) add('heightCm', 'Enter a height between 100 and 250 cm.');
+        }
+
+        if (!Number.isFinite(Number($('activity').value)) || Number($('activity').value) < 1.2) add('activity', 'Choose your activity level.');
+
+        const goal = $('goal').value;
+        if (!['fat-loss', 'maintenance', 'muscle-gain'].includes(goal)) add('goal', 'Choose your goal.');
+
+        if (goal === 'fat-loss' || goal === 'muscle-gain') {
+            const pace = $('adjustment');
+            if (![250, 500].includes(Number(pace.value))) add('goal', 'Choose a goal pace.');
+        }
+
+        const bodyFat = value('body-fat');
+        if (bodyFat && (!Number.isFinite(Number(bodyFat)) || Number(bodyFat) < 3 || Number(bodyFat) > 70)) add('bodyFat', 'Body fat must be between 3 and 70, or left blank.');
+
+        const waist = value('waist');
+        if (waist && (!Number.isFinite(Number(waist)) || (imperial ? Number(waist) < 16 || Number(waist) > 79 : Number(waist) < 40 || Number(waist) > 200))) {
+            add('waist', imperial ? 'Enter a waist between 16 and 79 in, or leave it blank.' : 'Enter a waist between 40 and 200 cm, or leave it blank.');
+        }
+        return errors;
+    }
+    function clearErrors() {
+        document.querySelectorAll('.field-error.visible').forEach((node) => node.classList.remove('visible'));
+        form.querySelectorAll('[aria-invalid="true"]').forEach((node) => node.removeAttribute('aria-invalid'));
+        formError.classList.add('hidden');
+        errorList.replaceChildren();
+    }
+    function showErrors(errors, { moveFocus = true } = {}) {
+        clearErrors();
+        errors.forEach((item) => {
+            const control = $(item.control);
+            const message = $(item.error);
+            if (control) control.setAttribute('aria-invalid', 'true');
+            if (message) { message.textContent = item.message; message.classList.add('visible'); }
+        });
+        errorText.textContent = errors.length === 1 ? errors[0].message : `Check ${errors.length} fields before calculating.`;
+        errors.forEach((item) => {
+            const li = document.createElement('li');
+            const link = document.createElement('a');
+            link.href = `#${item.control}`;
+            link.textContent = `${$(item.control)?.previousElementSibling?.textContent?.trim() || item.field}: ${item.message}`;
+            link.addEventListener('click', (event) => {
+                event.preventDefault();
+                const control = $(item.control);
+                if (control) { control.focus({ preventScroll: true }); control.scrollIntoView({ behavior: 'auto', block: 'center' }); }
+            });
+            li.appendChild(link);
+            errorList.appendChild(li);
+        });
         formError.classList.remove('hidden');
-        formError.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (!moveFocus) return;
+        const first = $(errors[0].control);
+        if (first) {
+            first.focus({ preventScroll: true });
+            formError.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
+        }
     }
-    function clearError() { formError.classList.add('hidden'); }
+    form.addEventListener('input', (event) => {
+        const control = event.target;
+        const field = Object.entries(errorFields).find(([, config]) => config.control === control.id);
+        if (field) {
+            const message = $(field[1].error);
+            if (message) message.classList.remove('visible');
+            control.removeAttribute('aria-invalid');
+        }
+        if (!formError.classList.contains('hidden') && !document.querySelector('.field-error.visible')) clearErrors();
+        markStale();
+        updateLiveBmi();
+    });
+    form.addEventListener('change', () => { markStale(); updateLiveBmi(); });
+
     function bmiCategory(bmi) {
-        if (bmi < 18.5) return { label: 'Underweight', color: 'var(--tone-low)' };
-        if (bmi < 25) return { label: 'Normal range', color: 'var(--tone-normal)' };
-        if (bmi < 30) return { label: 'Overweight range', color: 'var(--tone-high)' };
-        return { label: 'Obesity range', color: 'var(--tone-obese)' };
-    }
-    function validate(data) {
-        if (!Number.isInteger(data.age) || data.age < 18 || data.age > 100) return 'This adult calculator is for ages 18 to 100.';
-        if (!['male', 'female'].includes(data.sex)) return 'Select the sex used by the BMR equation.';
-        if (!Number.isFinite(data.weightKg) || data.weightKg < 30 || data.weightKg > 300) return 'Enter a weight between 30 and 300 kg (66 and 660 lb).';
-        if (!Number.isFinite(data.heightCm) || data.heightCm < 100 || data.heightCm > 250) return 'Enter a height between 100 and 250 cm (about 3 ft 3 in to 8 ft 2 in).';
-        if (!Number.isFinite(data.activity) || data.activity < 1.2 || data.activity > 1.9) return 'Select an activity level.';
-        if (!['fat-loss', 'maintenance', 'muscle-gain'].includes(data.goal)) return 'Select a goal.';
-        if (!Number.isFinite(data.adjustment) || ![250, 500].includes(data.adjustment)) return 'Choose a goal pace.';
-        if (data.bodyFat !== null && (!Number.isFinite(data.bodyFat) || data.bodyFat < 3 || data.bodyFat > 70)) return 'Body-fat percentage must be between 3 and 70, or left blank.';
-        if (data.waistCm !== null && (!Number.isFinite(data.waistCm) || data.waistCm < 40 || data.waistCm > 200)) return 'Enter a waist measurement between 40 and 200 cm (16 and 79 in), or leave it blank.';
-        return null;
+        if (bmi < 18.5) return { label: 'Below reference (WHO)', color: 'var(--tone-low)' };
+        if (bmi < 25) return { label: 'Within reference (WHO)', color: 'var(--tone-normal)' };
+        if (bmi < 30) return { label: 'Above reference (WHO)', color: 'var(--tone-high)' };
+        return { label: 'Well above reference (WHO)', color: 'var(--tone-obese)' };
     }
     function currentInput() {
         const weight = Number($('weight').value);
@@ -134,6 +261,18 @@
         const tdee = bmr * input.activity;
         return updateTargets({ ...input, bmi, category: bmiCategory(bmi), mifflin, bmr, tdee, formulaTdee: tdee, tdeeSource: 'formula', timestamp: Date.now() });
     }
+
+    const goalNames = { 'fat-loss': 'Fat loss', maintenance: 'Maintenance', 'muscle-gain': 'Muscle gain' };
+    const activityNames = { 1.2: 'Sedentary', 1.375: 'Light', 1.55: 'Moderate', 1.725: 'Active', 1.9: 'Very active' };
+    function weightText(kg, targetUnit = unit) {
+        return targetUnit === 'imperial' ? `${(kg * 2.20462).toFixed(1)} lb` : `${kg.toFixed(1)} kg`;
+    }
+    function heightText(cm, targetUnit = unit) {
+        if (targetUnit !== 'imperial') return `${cm.toFixed(1)} cm`;
+        const { feet, inches } = cmToFeetInches(cm);
+        return `${feet} ft ${inches} in`;
+    }
+
     function renderResults(data) {
         data.category = bmiCategory(data.bmi);
         if (!data.splits) {
@@ -151,8 +290,7 @@
         const heightM = data.heightCm / 100;
         const minWeightKg = 18.5 * heightM * heightM;
         const maxWeightKg = 24.9 * heightM * heightM;
-        const displayWeight = (kg) => data.unit === 'imperial' ? `${(kg * 2.20462).toFixed(1)} lb` : `${kg.toFixed(1)} kg`;
-        $('healthy-weight-range').textContent = `Adult BMI reference range: ${displayWeight(minWeightKg)}–${displayWeight(maxWeightKg)}`;
+        $('healthy-weight-range').textContent = `WHO adult reference range: ${weightText(minWeightKg, data.unit)}–${weightText(maxWeightKg, data.unit)}`;
         if (Number.isFinite(data.waistCm) && data.waistCm > 0) {
             const ratio = data.waistCm / data.heightCm;
             if (data.bmi >= 35) $('waist-ratio-result').textContent = `Waist-to-height ratio ${ratio.toFixed(2)} · NICE recommends interpreting this alongside BMI when BMI is below 35.`;
@@ -168,8 +306,7 @@
         $('tdee-value').textContent = Math.round(data.tdee).toLocaleString();
         $('tdee-description').textContent = data.tdeeSource === 'trend' ? 'Personal estimate from your intake and logged weight trend' : 'Formula estimate of daily energy use';
         $('goal-calories-value').textContent = data.target.toLocaleString();
-        const goalName = { 'fat-loss': 'Fat loss', maintenance: 'Maintenance', 'muscle-gain': 'Muscle gain' }[data.goal];
-        $('goal-label').textContent = `${goalName} · ${data.goal === 'maintenance' ? 'maintenance calories' : `${data.adjustment} kcal ${data.goal === 'fat-loss' ? 'deficit' : 'surplus'}`}`;
+        $('goal-label').textContent = `${goalNames[data.goal]} · ${data.goal === 'maintenance' ? 'maintenance calories' : `${data.adjustment} kcal ${data.goal === 'fat-loss' ? 'deficit' : 'surplus'}`}`;
         $('protein-value').textContent = Math.round(data.protein);
         $('fat-value').textContent = Math.round(data.fat);
         $('carbs-value').textContent = Math.round(data.carbs);
@@ -179,35 +316,60 @@
         document.querySelector('.macro-item.protein .macro-chip').textContent = `${Math.round(data.splits[0] * 100)}%`;
         document.querySelector('.macro-item.fat .macro-chip').textContent = `${Math.round(data.splits[1] * 100)}%`;
         document.querySelector('.macro-item.carbs .macro-chip').textContent = `${Math.round(data.splits[2] * 100)}%`;
-        $('carbs-warning').classList.add('hidden');
+        $('results-method').textContent = `${data.bodyFat === null ? 'Mifflin–St Jeor' : 'Katch–McArdle'} BMR × ${Number(data.activity).toFixed(2)} activity · ${data.tdeeSource === 'trend' ? 'maintenance replaced by your logged trend' : 'formula maintenance'} · estimates, not measurements.`;
         const insights = [];
-        insights.push({ title: 'How this estimate was calculated', text: data.bodyFat === null ? 'BMR uses the Mifflin–St Jeor equation. Your TDEE is BMR multiplied by your selected activity level.' : `BMR uses Katch–McArdle because you entered body fat. Mifflin–St Jeor estimate: ${Math.round(data.mifflin).toLocaleString()} kcal/day.` });
+        insights.push({ title: 'How this estimate was calculated', text: data.bodyFat === null ? 'BMR uses the Mifflin–St Jeor equation. Your maintenance figure is BMR multiplied by your selected activity level.' : `BMR uses Katch–McArdle because you entered body fat. Mifflin–St Jeor estimate: ${Math.round(data.mifflin).toLocaleString()} kcal/day.` });
         insights.push({ title: 'A baseline, not a verdict', text: 'BMR and activity multipliers estimate energy use. Your weight trend and accurately logged intake can help refine the maintenance estimate over time.' });
         if (data.goal === 'fat-loss' && data.target < (data.sex === 'female' ? 1200 : 1500)) insights.push({ title: 'Review this target', text: 'This estimate is unusually low for many adults. Check it with a qualified healthcare professional before acting on it; individual needs vary.' });
-        if (data.bmi < 18.5 || data.bmi >= 30) insights.push({ title: 'BMI context', text: 'BMI is a screening measure, not a diagnosis, and cannot distinguish muscle from fat. A healthcare professional can interpret it alongside other information.' });
+        if (data.bmi < 18.5 || data.bmi >= 30) insights.push({ title: 'BMI context', text: 'BMI is a screening measure, not a diagnosis, and cannot distinguish muscle from fat. WHO adult cut-offs are shown; South Asian and other groups may use lower thresholds. A healthcare professional can interpret your result with other information.' });
         if (data.bmi >= 35) insights.push({ title: 'Waist measurement', text: 'Waist-to-height interpretation is most useful alongside BMI when BMI is below 35. Ask a healthcare professional for individualized context.' });
         if (data.tdeeSource === 'trend') insights.push({ title: 'Your trend-based estimate', text: 'This estimate uses the change in your logged weight and the average intake you entered. Water shifts and intake-tracking error can move the result.' });
         $('insights-grid').innerHTML = insights.map((item) => `<div class="insight-item"><strong>${item.title}</strong><span>${item.text}</span></div>`).join('');
         $('insights-section').classList.remove('hidden');
-        $('results-section').classList.remove('hidden');
+        resultsSection.classList.remove('hidden');
         $('reset-btn').classList.remove('hidden');
         $('share-btn').disabled = false;
-        $('carbs-warning').classList.add('hidden');
+        $('nav-numbers').classList.remove('hidden');
+        $('resume-note').classList.add('hidden');
+        $('stale-note').classList.add('hidden');
+        calculateButton.querySelector('.btn-label').textContent = 'Update my targets';
         safeSet('fitcalc-results', JSON.stringify(data));
         window.dispatchEvent(new Event('fitcalc:targets-updated'));
+        updateLiveBmi();
+        buildPrintSummary();
         updateProgress();
     }
+    function markStale() {
+        if (!lastResults) return;
+        $('stale-note').classList.remove('hidden');
+    }
+    function updateLiveBmi() {
+        const output = $('live-bmi');
+        const weight = Number($('weight').value);
+        const heightCm = unit === 'metric' ? Number($('height-cm').value) : ((Number($('height-ft').value) || 0) * 12 + (Number($('height-in').value) || 0)) * 2.54;
+        const weightKg = unit === 'imperial' ? weight / 2.20462 : weight;
+        if (Number.isFinite(weight) && weight > 0 && Number.isFinite(heightCm) && heightCm >= 100 && heightCm <= 250) {
+            const bmi = weightKg / ((heightCm / 100) ** 2);
+            output.textContent = `Provisional BMI ${bmi.toFixed(1)} · ${bmiCategory(bmi).label}. Finish the form for calorie and protein targets.`;
+        } else output.textContent = 'Provisional BMI appears once height and weight are entered.';
+    }
+    function updatePace() {
+        const directional = ['fat-loss', 'muscle-gain'].includes($('goal').value);
+        $('adjustment-group').classList.toggle('hidden', !directional);
+    }
     form.addEventListener('submit', (event) => {
-        event.preventDefault(); clearError();
+        event.preventDefault();
+        const errors = validateFields();
+        if (errors.length) { showErrors(errors); return; }
+        clearErrors();
         const input = currentInput();
-        const problem = validate(input);
-        if (problem) { showError(problem); return; }
         renderResults(calculate(input));
         toast('Your estimate is ready.');
-        const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        resultsSection.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+        resultsSection.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
     });
-    $('reset-btn').addEventListener('click', () => {
+    $('goal').addEventListener('change', () => { updatePace(); updateLiveBmi(); });
+
+    function resetCalculator() {
         form.reset();
         $('body-fat').value = '';
         $('waist').value = '';
@@ -215,26 +377,86 @@
         $('macro-style').value = 'balanced';
         calibrationEstimate = null;
         $('calibration-output').classList.add('hidden');
-        clearError();
+        clearErrors();
         resultsSection.classList.add('hidden');
         $('insights-section').classList.add('hidden');
         $('reset-btn').classList.add('hidden');
         $('share-btn').disabled = true;
+        $('nav-numbers').classList.add('hidden');
+        $('stale-note').classList.add('hidden');
+        calculateButton.querySelector('.btn-label').textContent = 'Show my targets';
         lastResults = null;
         safeRemove('fitcalc-results');
+        updatePace();
+        updateLiveBmi();
+        buildPrintSummary();
         window.dispatchEvent(new Event('fitcalc:targets-updated'));
-    });
-    $('print-btn').addEventListener('click', () => window.print());
+    }
+    $('reset-btn').addEventListener('click', resetCalculator);
+
+    $('print-btn').addEventListener('click', () => { buildPrintSummary(); window.print(); });
     $('share-btn').addEventListener('click', async () => {
         if (!lastResults) return;
-        const text = `My FitCalc Pro estimate: BMI ${lastResults.bmi.toFixed(1)}, TDEE ${Math.round(lastResults.tdee)} kcal/day, target ${lastResults.target} kcal/day. Estimates are for general wellness.`;
+        const data = lastResults;
+        const text = `FitCalc estimate (${new Date().toLocaleDateString()}): BMI ${data.bmi.toFixed(1)} (${data.category.label}), maintenance ${Math.round(data.tdee)} kcal/day, target ${data.target} kcal/day, protein ${Math.round(data.protein)} g. Screening estimate, not medical advice.`;
         try {
-            if (navigator.share) await navigator.share({ title: 'My FitCalc Pro estimate', text, url: location.href });
+            if (navigator.share) await navigator.share({ title: 'My FitCalc estimate', text, url: location.href });
             else { await navigator.clipboard.writeText(text); toast('Summary copied.'); }
         } catch (error) { if (error.name !== 'AbortError') toast('Could not share from this browser.'); }
     });
 
-    // Local weight log with trend and CSV export.
+    // Printable one-page summary ----------------------------------------
+    function buildPrintSummary() {
+        const host = $('print-summary');
+        host.replaceChildren();
+        if (!lastResults) return;
+        const data = lastResults;
+        const rows = [
+            ['Date', new Date().toLocaleDateString()],
+            ['Age', `${data.age}`],
+            ['Sex used by formula', data.sex === 'male' ? 'Male' : 'Female'],
+            ['Weight', weightText(data.weightKg, data.unit)],
+            ['Height', heightText(data.heightCm, data.unit)],
+            ['Activity', activityNames[data.activity] || String(data.activity)],
+            ['Goal', `${goalNames[data.goal]}${data.goal === 'maintenance' ? '' : ` · ${data.adjustment} kcal/day`}`],
+            ['BMI', `${data.bmi.toFixed(1)} · ${data.category.label}`],
+            ['Healthy weight range (WHO)', `${weightText(18.5 * (data.heightCm / 100) ** 2, data.unit)}–${weightText(24.9 * (data.heightCm / 100) ** 2, data.unit)}`],
+            ['BMR', `${Math.round(data.bmr).toLocaleString()} kcal/day`],
+            ['Maintenance', `${Math.round(data.tdee).toLocaleString()} kcal/day`],
+            ['Target intake', `${data.target.toLocaleString()} kcal/day`],
+            ['Protein / fat / carbs', `${Math.round(data.protein)} g / ${Math.round(data.fat)} g / ${Math.round(data.carbs)} g`]
+        ];
+        const history = readHistory().sort((a, b) => a.date.localeCompare(b.date));
+        if (history.length > 1) {
+            const latest = history[history.length - 1];
+            rows.push(['Latest weigh-in', `${latest.date} · ${weightText(latest.kg, data.unit)}`]);
+        }
+        const title = document.createElement('h1');
+        title.textContent = 'FitCalc estimate';
+        const sub = document.createElement('p');
+        sub.className = 'print-meta';
+        sub.textContent = 'Screening estimate, not medical advice.';
+        const table = document.createElement('table');
+        rows.forEach(([label, value]) => {
+            const tr = document.createElement('tr');
+            const th = document.createElement('th');
+            th.scope = 'row';
+            th.textContent = label;
+            const td = document.createElement('td');
+            td.textContent = value;
+            tr.append(th, td);
+            table.appendChild(tr);
+        });
+        const method = document.createElement('p');
+        method.className = 'print-note';
+        method.textContent = 'Method: BMI = weight ÷ height². BMR uses Mifflin–St Jeor (or Katch–McArdle when body fat is given) × activity. Target applies the stated pace. WHO adult BMI cut-offs; NICE NG246 notes lower thresholds for South Asian and other groups.';
+        const sources = document.createElement('p');
+        sources.className = 'print-note';
+        sources.textContent = 'Sources: NHS/CDC/NICE adult guidance; Katori Indian recipe dataset (CC BY 4.0); USDA FoodData Central; Open Food Facts. FitCalc stores details and logs in this browser only.';
+        host.append(title, sub, table, method, sources);
+    }
+
+    // Local weight log with trend and CSV export. -------------------------
     const historyKey = 'fitcalc-weight-history';
     function readHistory() {
         try {
@@ -263,9 +485,12 @@
         const trend = getWeightTrend(readHistory());
         const ready = trend.count >= 7 && trend.days >= 14 && Number.isFinite(trend.slopeKgPerDay);
         const status = $('calibration-status');
+        const fill = $('calibration-meter-fill');
+        fill.style.width = `${Math.min(100, trend.count / 7 * 100)}%`;
+        $('calibration-progress').textContent = `${Math.min(trend.count, 7)} of 7 weigh-ins · ${Math.min(trend.days, 14)} of 14 days`;
         $('calibration-output').classList.toggle('hidden', !calibrationEstimate);
         if (calibrationEstimate) return;
-        if (lastResults && lastResults.tdeeSource === 'trend') status.textContent = 'Your current targets still use the last applied trend estimate. Calculate again to replace it with updated data.';
+        if (lastResults && lastResults.tdeeSource === 'trend') status.textContent = lastResults.calibrationStale ? 'A new weigh-in was added. Your targets still use the previous trend estimate — recalculate above to update them.' : 'Your targets use your last trend estimate. Recalculate after more weigh-ins to refresh it.';
         else if (ready) status.textContent = `Trend ready: ${trend.count} weigh-ins from ${trend.firstDate} to ${trend.lastDate}. Enter your average intake across those same dates.`;
         else if (!trend.count) status.textContent = 'Log weight on at least 7 different days across 14 or more days to unlock a trend estimate.';
         else status.textContent = `${trend.count} weigh-in${trend.count === 1 ? '' : 's'} across ${trend.days} day${trend.days === 1 ? '' : 's'} so far. Add at least 7 entries across 14 or more days.`;
@@ -307,10 +532,11 @@
         lastResults.formulaTdee = Number.isFinite(lastResults.formulaTdee) ? lastResults.formulaTdee : lastResults.tdee;
         lastResults.tdee = calibrationEstimate.tdee;
         lastResults.tdeeSource = 'trend';
+        lastResults.calibrationStale = false;
         lastResults.calibration = { ...calibrationEstimate, appliedAt: Date.now() };
         updateTargets(lastResults);
         renderResults(lastResults);
-        $('calibration-status').textContent = 'Applied to your targets. Recalculate after logging more weight or changing the intake average.';
+        $('calibration-status').textContent = 'Applied to your targets. Add more weigh-ins, then recalculate to refresh it.';
         toast('Your targets now use your weight trend.');
     });
     function updateProgress() {
@@ -327,12 +553,28 @@
             line.setAttribute('points', points); line.setAttribute('fill', 'none'); line.setAttribute('stroke', 'var(--color-primary)'); line.setAttribute('stroke-width', '4'); line.setAttribute('stroke-linecap', 'round'); line.setAttribute('stroke-linejoin', 'round');
             chart.appendChild(line);
         }
-        const recent = history.slice(-7).reverse();
-        recent.forEach((entry) => {
-            const row = document.createElement('div'); row.className = 'weight-history-row';
-            const date = document.createElement('span'); date.textContent = entry.date;
-            const weight = document.createElement('span'); weight.textContent = `${(unit === 'imperial' ? entry.kg * 2.20462 : entry.kg).toFixed(1)} ${unit === 'imperial' ? 'lb' : 'kg'}`;
-            row.append(date, weight); box.appendChild(row);
+        // Every entry is listed; nothing is silently truncated.
+        history.slice().reverse().forEach((entry) => {
+            const row = document.createElement('div');
+            row.className = 'weight-history-row';
+            const date = document.createElement('span');
+            date.textContent = entry.date;
+            const weight = document.createElement('span');
+            weight.textContent = `${(unit === 'imperial' ? entry.kg * 2.20462 : entry.kg).toFixed(1)} ${unit === 'imperial' ? 'lb' : 'kg'}`;
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.className = 'history-remove';
+            remove.textContent = 'Remove';
+            remove.setAttribute('aria-label', `Remove weigh-in from ${entry.date}`);
+            remove.addEventListener('click', () => {
+                const updated = readHistory().filter((item) => item.date !== entry.date);
+                safeSet(historyKey, JSON.stringify(updated));
+                if (lastResults && lastResults.tdeeSource === 'trend') lastResults.calibrationStale = true;
+                updateProgress();
+                toast(`Removed ${entry.date}.`);
+            });
+            row.append(date, weight, remove);
+            box.appendChild(row);
         });
         const summary = $('progress-summary');
         if (history.length > 1) {
@@ -342,35 +584,53 @@
         } else summary.textContent = history.length ? '1 weigh-in saved. Add another to see your change over time.' : 'Add weigh-ins to see your trend.';
         updateCalibrationStatus();
     }
+    function showWeightError(message) {
+        const box = $('log-weight-error');
+        $('log-weight').setAttribute('aria-invalid', 'true');
+        box.textContent = message;
+        box.classList.add('visible');
+        $('log-weight').focus({ preventScroll: true });
+    }
+    $('log-weight').addEventListener('input', () => {
+        $('log-weight').removeAttribute('aria-invalid');
+        $('log-weight-error').classList.remove('visible');
+    });
     $('weight-log-form').addEventListener('submit', (event) => {
         event.preventDefault();
         const value = Number($('log-weight').value);
         const kg = unit === 'imperial' ? value / 2.20462 : value;
-        if (!Number.isFinite(value) || kg < 30 || kg > 300) { toast('Enter a weight between 30 and 300 kg (66 and 660 lb).'); return; }
+        if (!Number.isFinite(value) || !$('log-weight').value.trim() || kg < 30 || kg > 300) {
+            showWeightError(unit === 'imperial' ? 'Enter a weight between 66 and 660 lb.' : 'Enter a weight between 30 and 300 kg.');
+            return;
+        }
         const history = readHistory();
         const now = new Date();
         const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
         const index = history.findIndex((entry) => entry.date === today);
         const entry = { date: today, kg };
         if (index >= 0) history[index] = entry; else history.push(entry);
-        safeSet(historyKey, JSON.stringify(history));
+        if (!safeSet(historyKey, JSON.stringify(history))) { showWeightError('Browser storage is full. Clear older site data to keep logging.'); return; }
         $('log-weight').value = '';
+        $('log-weight').removeAttribute('aria-invalid');
+        $('log-weight-error').classList.remove('visible');
         calibrationEstimate = null;
-        if (lastResults && lastResults.tdeeSource === 'trend') {
-            lastResults.tdee = Number.isFinite(lastResults.formulaTdee) ? lastResults.formulaTdee : lastResults.tdee;
-            lastResults.tdeeSource = 'formula';
-            delete lastResults.calibration;
-            updateTargets(lastResults);
-            renderResults(lastResults);
-        } else updateProgress();
+        $('calibration-output').classList.add('hidden');
+        // A new weigh-in never silently discards an applied trend estimate.
+        if (lastResults && lastResults.tdeeSource === 'trend') { lastResults.calibrationStale = true; safeSet('fitcalc-results', JSON.stringify(lastResults)); updateProgress(); }
+        else updateProgress();
+        toast('Weigh-in saved on this device.');
     });
     $('clear-history').addEventListener('click', () => {
+        const history = readHistory();
+        if (!history.length) { toast('There is no weight history to clear.'); return; }
+        if (!window.confirm(`Delete all ${history.length} weigh-ins from this browser? This cannot be undone.`)) return;
         safeRemove(historyKey);
         calibrationEstimate = null;
         if (lastResults && lastResults.tdeeSource === 'trend') {
             lastResults.tdee = Number.isFinite(lastResults.formulaTdee) ? lastResults.formulaTdee : lastResults.tdee;
             lastResults.tdeeSource = 'formula';
             delete lastResults.calibration;
+            delete lastResults.calibrationStale;
             updateTargets(lastResults);
             renderResults(lastResults);
         } else updateProgress();
@@ -382,12 +642,46 @@
         const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
         const link = document.createElement('a'); link.href = url; link.download = 'fitcalc-weight-history.csv'; link.click(); URL.revokeObjectURL(url);
     });
+    $('backup-history').addEventListener('click', () => {
+        const payload = { app: 'fitcalc', version: 1, exportedAt: new Date().toISOString(), weight: readHistory(), averageIntake: $('average-intake').value || null };
+        const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
+        const link = document.createElement('a'); link.href = url; link.download = 'fitcalc-backup.json'; link.click(); URL.revokeObjectURL(url);
+    });
+    $('import-history').addEventListener('click', () => $('import-history-file').click());
+    $('import-history-file').addEventListener('change', async () => {
+        const file = $('import-history-file').files?.[0];
+        if (!file) return;
+        try {
+            const payload = JSON.parse(await file.text());
+            const incoming = (Array.isArray(payload?.weight) ? payload.weight : []).filter((entry) => entry && Number.isFinite(Number(entry.kg)) && /^\d{4}-\d{2}-\d{2}$/.test(entry.date || ''));
+            if (!incoming.length) throw new Error('No weigh-ins found in that file.');
+            const merged = new Map(readHistory().map((entry) => [entry.date, entry]));
+            incoming.forEach((entry) => merged.set(entry.date, { date: entry.date, kg: Number(entry.kg) }));
+            safeSet(historyKey, JSON.stringify([...merged.values()]));
+            if (payload.averageIntake) { $('average-intake').value = String(payload.averageIntake); safeSet(averageIntakeKey, String(payload.averageIntake)); }
+            calibrationEstimate = null;
+            updateProgress();
+            toast(`Restored ${incoming.length} weigh-in${incoming.length === 1 ? '' : 's'}.`);
+        } catch (error) { toast(error.message || 'That file could not be read.'); }
+        $('import-history-file').value = '';
+    });
 
-    // Restore calculator state and inputs consistently.
+    // Privacy and data ---------------------------------------------------
+    $('delete-local-data').addEventListener('click', () => {
+        if (!window.confirm('Delete everything FitCalc saved in this browser: your details, weight log, food log and saved estimate? This cannot be undone.')) return;
+        ['fitcalc-results', historyKey, averageIntakeKey, 'fitcalc-meal-log-v1'].forEach(safeRemove);
+        calibrationEstimate = null;
+        resetCalculator();
+        updateProgress();
+        window.dispatchEvent(new Event('fitcalc:targets-updated'));
+        toast('All local FitCalc data deleted.');
+    });
+
+    // Restore calculator state and inputs consistently. ------------------
     try {
         const saved = JSON.parse(safeGet('fitcalc-results') || 'null');
         if (saved && saved.timestamp && Date.now() - saved.timestamp < 30 * 24 * 60 * 60 * 1000 && Number(saved.age) >= 18) {
-            // Upgrade data saved by the previous version of FitCalc Pro.
+            // Upgrade data saved by an earlier version.
             if (!saved.sex) saved.sex = saved.gender;
             if (!Number.isFinite(saved.weightKg) && Number.isFinite(saved.weight)) saved.weightKg = saved.weight;
             if (!Number.isFinite(saved.adjustment)) saved.adjustment = saved.goal === 'fat-loss' || saved.goal === 'muscle-gain' ? 500 : 0;
@@ -410,9 +704,23 @@
                 updateTargets(saved);
             }
             if (unit === 'metric') { $('weight').value = saved.weightKg; $('height-cm').value = saved.heightCm; }
-            else { $('weight').value = (saved.weightKg * 2.20462).toFixed(1); const total = saved.heightCm / 2.54; $('height-ft').value = Math.floor(total / 12); $('height-in').value = Math.round(total % 12); }
+            else {
+                $('weight').value = (saved.weightKg * 2.20462).toFixed(1);
+                const conv = cmToFeetInches(saved.heightCm);
+                $('height-ft').value = conv.feet;
+                $('height-in').value = conv.inches;
+            }
+            updatePace();
             renderResults(saved);
+            // Tell returning users where their numbers are, instead of leaving them at the top.
+            const days = Math.max(0, Math.round((Date.now() - saved.timestamp) / 86400000));
+            const when = days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`;
+            $('resume-note').innerHTML = `<span>Estimate saved ${when}.</span> <a href="#results-section">Review your targets</a>`;
+            $('resume-note').classList.remove('hidden');
         } else if (saved) safeRemove('fitcalc-results');
     } catch (_) { safeRemove('fitcalc-results'); }
+    updatePace();
+    updateLiveBmi();
     updateProgress();
+    buildPrintSummary();
 })();

@@ -15,12 +15,21 @@
     let currentImage = null;
     let imageUrl = null;
     let draft = null;
+    let scanController = null;
+    let undoState = null;
+    let undoTimer = null;
 
     function safeGet(key) { try { return localStorage.getItem(key); } catch (_) { return null; } }
     function safeSet(key, value) { try { localStorage.setItem(key, value); return true; } catch (_) { return false; } }
-    function localDate() {
+    function localDate(offsetDays = 0) {
         const now = new Date();
+        now.setDate(now.getDate() + offsetDays);
         return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    }
+    function dateLabel(date) {
+        if (date === localDate()) return 'Today';
+        if (date === localDate(-1)) return 'Yesterday';
+        return new Date(`${date}T00:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
     }
     function format(value, digits = 0) {
         return Number(value).toLocaleString(undefined, { maximumFractionDigits: digits, minimumFractionDigits: digits });
@@ -90,14 +99,17 @@
             scanReady = serverReady && health.geminiConfigured && health.nutritionConfigured;
             $('meal-scan-button').disabled = !scanReady;
             $('meal-barcode-form').querySelector('button').disabled = !serverReady;
-            if (scanReady) showStatus(`Ready · ${health.model} photo reading + Indian recipe matches${health.fdcConfigured ? ' and USDA food matches' : ''}. Photo nutrition is an estimate.`, 'ready');
-            else if (serverReady) showStatus('Add GEMINI_API_KEY to .env to enable photo reading. Indian recipe matches and packaged barcode lookup are available now.', 'error');
+            if (scanReady) showStatus(`Ready · photo reading and barcode lookup are free. Nutrition values are estimates you can correct.`, 'ready');
+            else if (serverReady) showStatus('Photo reading is switched off on this server. Barcode lookup and your food log still work.', 'error');
+            else throw new Error('not ready');
         } catch (_) {
             serverReady = false;
             scanReady = false;
             $('meal-scan-button').disabled = true;
             $('meal-barcode-form').querySelector('button').disabled = true;
-            showStatus('Meal scan server is not running. Start FitCalc with npm run start, then open http://localhost:4173.', 'error');
+            $('meal-photo-camera').disabled = true;
+            $('meal-photo').disabled = true;
+            showStatus('Could not reach the meal service. Check your connection and reload — barcode lookup needs it too.', 'error');
         }
     }
 
@@ -129,9 +141,24 @@
     function normalizeDraft(data) {
         const items = (data.items || []).map((item) => {
             const candidates = Array.isArray(item.candidates) ? item.candidates : [];
-            return { ...item, candidates, selectedId: candidates[0]?.id || '', amountGrams: Number(item.amountGrams) || 100 };
+            const grams = Number(item.amountGrams) || 100;
+            return {
+                ...item, candidates, selectedId: candidates[0]?.id || '', amountGrams: grams,
+                baseGrams: grams,
+                rangeLowGrams: Number(item.rangeLowGrams) || grams,
+                rangeHighGrams: Number(item.rangeHighGrams) || grams
+            };
         });
         return { mealName: String(data.mealName || 'Scanned meal'), note: String(data.note || ''), confidence: String(data.confidence || 'low'), items };
+    }
+
+    // The visual range follows the grams you set, so range and total never disagree.
+    function rangeGrams(item) {
+        const base = Number(item.baseGrams) || Number(item.amountGrams) || 100;
+        const factor = (Number(item.amountGrams) || base) / base;
+        const low = Math.max(1, Math.round((Number(item.rangeLowGrams) || base) * factor));
+        const high = Math.max(low, Math.round((Number(item.rangeHighGrams) || base) * factor));
+        return [low, high];
     }
 
     function renderItemRows() {
@@ -145,7 +172,7 @@
             nameLabel.htmlFor = nameId;
             const nameInput = create('input');
             nameInput.type = 'text'; nameInput.id = nameId; nameInput.maxLength = 100; nameInput.value = item.name;
-            nameInput.addEventListener('input', () => { draft.items[index].name = nameInput.value; recomputeDraft(); });
+            nameInput.addEventListener('input', () => { draft.items[index].name = nameInput.value; });
             nameField.append(nameLabel, nameInput);
 
             const amountField = create('div', 'meal-item-field');
@@ -154,10 +181,14 @@
             amountLabel.htmlFor = amountId;
             const amountInput = create('input');
             amountInput.type = 'number'; amountInput.id = amountId; amountInput.min = '1'; amountInput.max = '3000'; amountInput.step = '1'; amountInput.value = String(Math.round(item.amountGrams));
-            const range = create('small', '', `Visual range: ${format(item.rangeLowGrams || item.amountGrams)}–${format(item.rangeHighGrams || item.amountGrams)} g`);
+            const range = create('small', '', `Visual range: ${rangeGrams(item).join('–')} g`);
             amountInput.addEventListener('input', () => {
                 const value = Number(amountInput.value);
-                if (Number.isFinite(value) && value >= 1 && value <= 3000) { draft.items[index].amountGrams = value; recomputeDraft(); }
+                if (Number.isFinite(value) && value >= 1 && value <= 3000) {
+                    draft.items[index].amountGrams = value;
+                    range.textContent = `Visual range: ${rangeGrams(item).join('–')} g`;
+                    recomputeDraft();
+                }
             });
             amountField.append(amountLabel, amountInput, range);
 
@@ -179,6 +210,40 @@
             const source = create('small', '', item.candidates.length ? selectedCandidate(item)?.source || '' : 'Remove or rescan with a clearer food note.');
             candidateField.append(candidateLabel, candidateSelect, source);
 
+            const rematch = create('button', 'meal-text-button', 'Change match');
+            rematch.type = 'button';
+            rematch.setAttribute('aria-label', `Search another nutrition match for ${item.name || 'this food'}`);
+            const search = create('div', 'meal-rematch hidden');
+            const searchLabel = create('label', '', 'Search another food');
+            const searchId = `meal-item-search-${index}`;
+            searchLabel.htmlFor = searchId;
+            const searchInput = create('input');
+            searchInput.type = 'search'; searchInput.id = searchId; searchInput.placeholder = item.foodSearch || item.name;
+            const searchButton = create('button', 'meal-secondary-button', 'Search');
+            searchButton.type = 'button';
+            const runSearch = async () => {
+                const query = searchInput.value.trim();
+                if (query.length < 2) { $('meal-search-status').textContent = 'Type at least two characters to search.'; return; }
+                searchButton.disabled = true;
+                $('meal-search-status').textContent = `Searching for “${query}”…`;
+                try {
+                    const response = await fetch(`/api/food-search?q=${encodeURIComponent(query)}`);
+                    const data = await response.json();
+                    if (!response.ok) throw new Error(data.error || 'Search failed.');
+                    if (!data.candidates?.length) { $('meal-search-status').textContent = 'No match found. Try a simpler food name, or add your own entry below.'; return; }
+                    draft.items[index].candidates = data.candidates;
+                    draft.items[index].selectedId = data.candidates[0].id;
+                    renderItemRows(); recomputeDraft();
+                    $('meal-search-status').textContent = `Matches updated for “${draft.items[index].name}”. Check the record and grams.`;
+                } catch (error) {
+                    $('meal-search-status').textContent = error.message || 'Search failed. Try again.';
+                } finally { searchButton.disabled = false; }
+            };
+            searchButton.addEventListener('click', runSearch);
+            searchInput.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); runSearch(); } });
+            search.append(searchLabel, searchInput, searchButton);
+            rematch.addEventListener('click', () => { search.classList.toggle('hidden'); if (!search.classList.contains('hidden')) searchInput.focus(); });
+
             const remove = create('button', 'meal-remove-item', '×');
             remove.type = 'button'; remove.setAttribute('aria-label', `Remove ${item.name || 'food'} from this scan`);
             remove.addEventListener('click', () => {
@@ -186,17 +251,20 @@
                 if (!draft.items.length) { clearDraft(); return; }
                 renderItemRows(); recomputeDraft();
             });
-            row.append(nameField, amountField, candidateField, remove);
+            row.append(nameField, amountField, candidateField, rematch, remove, search);
             host.append(row);
         });
         const incomplete = draft.items.some((item) => !selectedCandidate(item));
         $('meal-add-button').disabled = incomplete;
         const usesIndianRecipeData = draft.items.some((item) => selectedCandidate(item)?.id?.startsWith('katori-'));
+        const usesManual = draft.items.some((item) => selectedCandidate(item)?.id?.startsWith('manual-'));
         $('meal-source-note').textContent = incomplete
-            ? 'A food has no nutrition match. Remove it to log the matched items, or scan again with a clearer note.'
-            : usesIndianRecipeData
-                ? 'Indian recipe values include calories and macros only. Unlisted micronutrients stay blank; check the food match and portion before saving.'
-                : 'Check food matches and portions before you add this estimate. Nutrition fields missing from a source stay blank.';
+            ? 'A food has no nutrition match. Remove it to log the matched items, search again, or add your own entry.'
+            : usesManual
+                ? 'Your own entries use the values you typed. Check them before saving; nothing verifies them against a database.'
+                : usesIndianRecipeData
+                    ? 'Indian recipe values include calories and macros only. Unlisted micronutrients stay blank; check the food match and portion before saving.'
+                    : 'Check food matches and portions before you add this estimate. Nutrition fields missing from a source stay blank.';
     }
 
     function renderMicros(items) {
@@ -230,14 +298,14 @@
         $('meal-total-fat').textContent = sumItems(items, 'fat') === null ? '—' : format(sumItems(items, 'fat'), 1);
 
         const low = items.reduce((sum, item) => {
-            const value = itemValue(item, 'calories', item.rangeLowGrams || item.amountGrams);
+            const value = itemValue(item, 'calories', rangeGrams(item)[0]);
             return value === null ? NaN : sum + value;
         }, 0);
         const high = items.reduce((sum, item) => {
-            const value = itemValue(item, 'calories', item.rangeHighGrams || item.amountGrams);
+            const value = itemValue(item, 'calories', rangeGrams(item)[1]);
             return value === null ? NaN : sum + value;
         }, 0);
-        $('meal-calorie-range').textContent = Number.isFinite(low) && Number.isFinite(high) ? `Likely ${format(low)}–${format(high)} kcal from portion range` : 'Portion range unavailable for this match';
+        $('meal-calorie-range').textContent = Number.isFinite(low) && Number.isFinite(high) ? `Likely ${format(low)}–${format(high)} kcal from the portion range` : 'Portion range unavailable for this match';
         renderMicros(items);
         $('meal-add-button').disabled = !complete;
         renderDraftDaySummary(items);
@@ -271,30 +339,102 @@
         box.append(heading, message);
     }
 
+    function setLogCount(count) {
+        $('meal-log-count').textContent = count ? `${count} meal${count === 1 ? '' : 's'} logged` : 'No meals logged';
+    }
+
     function renderDailyLog() {
-        const meals = getTodaysMeals();
-        $('meal-log-count').textContent = meals.length ? `${meals.length} meal${meals.length === 1 ? '' : 's'} logged` : 'No meals added';
+        const meals = getMeals().slice().sort((a, b) => b.date.localeCompare(a.date) || String(b.id).localeCompare(String(a.id)));
+        setLogCount(meals.length);
         const list = $('meal-log-list'); list.replaceChildren();
-        if (!meals.length) list.append(create('p', 'meal-empty-log', 'Your meal history is empty. Add a checked scan to start today.'));
-        meals.forEach((meal) => {
-            const row = create('div', 'meal-log-row');
-            const title = create('strong', '', meal.title || 'Meal');
-            const total = mealTotals(meal);
-            const amount = create('span', '', `${total.calories === null ? '—' : `${format(total.calories)} kcal`} · ${total.protein === null ? '—' : `${format(total.protein, 1)} g protein`}`);
-            const remove = create('button', '', 'Remove');
-            remove.type = 'button';
-            remove.addEventListener('click', () => {
-                const updated = getMeals().filter((entry) => entry.id !== meal.id);
-                safeSet(storageKey, JSON.stringify(updated)); renderDailyLog(); if (draft) recomputeDraft();
+
+        if (undoState) {
+            const undo = create('div', 'meal-undo');
+            undo.append(create('span', '', `Removed “${undoState.meal.title || 'meal'}”.`));
+            const button = create('button', 'meal-text-button', 'Undo');
+            button.type = 'button';
+            button.addEventListener('click', () => {
+                const all = getMeals();
+                all.splice(undoState.index, 0, undoState.meal);
+                safeSet(storageKey, JSON.stringify(all));
+                undoState = null;
+                clearTimeout(undoTimer);
+                renderDailyLog(); if (draft) recomputeDraft();
             });
-            row.append(title, amount, remove); list.append(row);
+            undo.append(button);
+            list.append(undo);
+        }
+
+        if (!meals.length) {
+            list.append(create('p', 'meal-empty-log', 'No meals logged yet. Scan a plate or look up a packaged food.'));
+        }
+
+        const byDate = new Map();
+        meals.forEach((meal) => {
+            if (!byDate.has(meal.date)) byDate.set(meal.date, []);
+            byDate.get(meal.date).push(meal);
+        });
+        byDate.forEach((dayMeals, date) => {
+            const group = create('div', 'meal-day-group');
+            const heading = create('div', 'meal-day-heading');
+            const dayTotal = dailyValues(dayMeals);
+            heading.append(create('h4', '', dateLabel(date)), create('span', '', `${dayTotal.calories === null ? '—' : `${format(dayTotal.calories)} kcal`} · ${dayTotal.protein === null ? '—' : `${format(dayTotal.protein, 1)} g protein`}`));
+            group.append(heading);
+
+            dayMeals.forEach((meal) => {
+                const row = create('div', 'meal-log-row');
+                const total = mealTotals(meal);
+                const title = create('strong', '', meal.title || 'Meal');
+                const amount = create('span', '', `${total.calories === null ? '—' : `${format(total.calories)} kcal`} · ${total.protein === null ? '—' : `${format(total.protein, 1)} g protein`}`);
+                const actions = create('div', 'meal-row-actions');
+
+                const again = create('button', 'meal-text-button', 'Log again');
+                again.type = 'button';
+                again.addEventListener('click', () => {
+                    const all = getMeals();
+                    all.push({ ...meal, id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, date: localDate(), items: meal.items.map((item) => ({ ...item })) });
+                    if (!safeSet(storageKey, JSON.stringify(all))) return showStatus('Browser storage is full. Delete old data before logging this meal.', 'error');
+                    renderDailyLog(); if (draft) recomputeDraft();
+                });
+
+                const edit = create('button', 'meal-text-button', 'Edit');
+                edit.type = 'button';
+                edit.addEventListener('click', () => {
+                    draft = { mealName: meal.title || 'Meal', note: '', confidence: 'label data', items: meal.items.map((item) => ({ ...item, baseGrams: item.baseGrams || item.amountGrams })) };
+                    const all = getMeals().filter((entry) => entry.id !== meal.id);
+                    safeSet(storageKey, JSON.stringify(all));
+                    renderDailyLog();
+                    showStatus('Editing a logged meal. Add it again to save your changes.', 'ready');
+                    showDraft();
+                });
+
+                const remove = create('button', 'meal-text-button danger-text', 'Remove');
+                remove.type = 'button';
+                remove.addEventListener('click', () => {
+                    const all = getMeals();
+                    const index = all.findIndex((entry) => entry.id === meal.id);
+                    if (index < 0) return;
+                    const [removed] = all.splice(index, 1);
+                    if (!safeSet(storageKey, JSON.stringify(all))) return showStatus('Browser storage is full. The meal was not removed.', 'error');
+                    undoState = { meal: removed, index };
+                    clearTimeout(undoTimer);
+                    undoTimer = setTimeout(() => { undoState = null; renderDailyLog(); }, 8000);
+                    renderDailyLog(); if (draft) recomputeDraft();
+                });
+
+                actions.append(again, edit, remove);
+                row.append(title, amount, actions);
+                group.append(row);
+            });
+            list.append(group);
         });
 
         const targets = getTargets();
         const progress = $('meal-day-progress');
-        const totals = dailyValues(meals);
-        if (!targets) progress.textContent = meals.length ? 'Set a calorie and macro target above to see your remaining amounts.' : '';
-        else if (!meals.length) progress.textContent = `Daily targets · ${format(targets.calories)} kcal · ${format(targets.protein)} g protein · ${format(targets.carbs)} g carbs · ${format(targets.fat)} g fat`;
+        const todays = getTodaysMeals();
+        const totals = dailyValues(todays);
+        if (!targets) progress.textContent = todays.length ? 'Set a calorie and macro target above to see your remaining amounts.' : '';
+        else if (!todays.length) progress.textContent = `Daily targets · ${format(targets.calories)} kcal · ${format(targets.protein)} g protein · ${format(targets.carbs)} g carbs · ${format(targets.fat)} g fat`;
         else progress.textContent = `Today · ${remainingText(targets.calories, totals.calories, 'kcal')} · protein ${remainingText(targets.protein, totals.protein, 'g')} · carbs ${remainingText(targets.carbs, totals.carbs, 'g')} · fat ${remainingText(targets.fat, totals.fat, 'g')}`;
     }
 
@@ -304,66 +444,89 @@
         $('meal-confidence').textContent = `${draft.confidence} visual confidence`;
         $('meal-ai-note').textContent = draft.note || 'Check each detected food and portion. Estimates can miss ingredients hidden in mixed dishes.';
         renderItemRows(); recomputeDraft();
-        $('meal-analysis').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        $('meal-analysis').scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' });
     }
 
     function clearDraft(message = '') {
         draft = null;
         $('meal-analysis').classList.add('hidden');
+        $('meal-search-status').textContent = '';
         $('meal-photo').value = '';
+        $('meal-photo-camera').value = '';
         currentImage = null;
         $('meal-photo-preview').classList.add('hidden');
         $('meal-photo-preview').removeAttribute('src');
-        $('meal-photo-title').textContent = 'Take a photo or choose one';
-        $('meal-photo-hint').textContent = 'One clear photo · JPG, PNG or WebP · up to 12 MB';
+        $('meal-photo-title').textContent = 'No photo yet';
+        $('meal-photo-hint').textContent = 'One clear photo. FitCalc shrinks it before sending.';
         if (imageUrl) URL.revokeObjectURL(imageUrl);
         imageUrl = null;
         $('meal-notes').value = '';
         $('meal-barcode').value = '';
-        showStatus(message || (scanReady ? 'Ready · photo portions are estimates; check the food matches before logging.' : 'Scan cleared. Configure the API keys to enable another photo scan.'), message ? 'ready' : '');
+        showStatus(message || (scanReady ? 'Ready · photo reading and barcode lookup are free. Nutrition values are estimates you can correct.' : 'Scan cleared.'), message ? 'ready' : '');
     }
 
-    $('meal-photo').addEventListener('change', () => {
-        const file = $('meal-photo').files?.[0];
+    function handlePhoto(file) {
         if (!file) return;
-        try {
-            if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 12 * 1024 * 1024) throw new Error('Choose a JPG, PNG, or WebP photo smaller than 12 MB.');
-            currentImage = file;
-            if (imageUrl) URL.revokeObjectURL(imageUrl);
-            imageUrl = URL.createObjectURL(file);
-            $('meal-photo-preview').src = imageUrl;
-            $('meal-photo-preview').classList.remove('hidden');
-            $('meal-photo-title').textContent = file.name;
-            $('meal-photo-hint').textContent = 'Photo selected · FitCalc will resize it before sending.';
-            showStatus(scanReady ? 'Photo ready. Add context if useful, then read the plate.' : 'Photo ready. Configure the server keys before analysis.');
-        } catch (error) { currentImage = null; showStatus(error.message, 'error'); }
-    });
+        if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+            showStatus('Choose a JPG, PNG, or WebP photo.', 'error');
+            return;
+        }
+        if (file.size > 12 * 1024 * 1024) {
+            showStatus('Choose a photo smaller than 12 MB.', 'error');
+            return;
+        }
+        currentImage = file;
+        if (imageUrl) URL.revokeObjectURL(imageUrl);
+        imageUrl = URL.createObjectURL(file);
+        $('meal-photo-preview').src = imageUrl;
+        $('meal-photo-preview').classList.remove('hidden');
+        $('meal-photo-title').textContent = file.name;
+        $('meal-photo-hint').textContent = 'Photo selected. FitCalc will shrink it before sending.';
+        showStatus(scanReady ? 'Photo ready. Add context if useful, then read the plate.' : 'Photo ready.');
+    }
+    $('meal-photo').addEventListener('change', () => handlePhoto($('meal-photo').files?.[0]));
+    $('meal-photo-camera').addEventListener('change', () => handlePhoto($('meal-photo-camera').files?.[0]));
 
     $('meal-scan-form').addEventListener('submit', async (event) => {
         event.preventDefault();
-        if (!scanReady) return showStatus('Add the Gemini and USDA keys in .env, then restart the server.', 'error');
+        if (!scanReady) return showStatus('Photo reading is not available right now. You can look up a barcode or reload the page.', 'error');
         if (!currentImage) return showStatus('Choose a meal photo first.', 'error');
-        const button = $('meal-scan-button'); button.disabled = true;
-        showStatus('Reading foods and matching nutrition records…');
+        const button = $('meal-scan-button');
+        const cancel = $('meal-cancel-button');
+        button.disabled = true;
+        button.setAttribute('aria-busy', 'true');
+        button.querySelector('span').textContent = 'Reading plate…';
+        cancel.classList.remove('hidden');
+        showStatus('Reading the photo and matching nutrition records… This can take up to a minute.');
+        scanController = new AbortController();
         try {
             const image = await compressImage(currentImage);
             const response = await fetch('/api/meal-scan', {
                 method: 'POST', headers: { 'content-type': 'application/json' },
-                body: JSON.stringify({ image, notes: $('meal-notes').value.trim() })
+                body: JSON.stringify({ image, notes: $('meal-notes').value.trim() }),
+                signal: scanController.signal
             });
             const data = await response.json();
             if (!response.ok) throw new Error(data.error || 'Meal scan failed. Try another photo.');
             draft = normalizeDraft(data);
             showStatus('Review the food matches and adjust grams before logging.', 'ready');
             showDraft();
-        } catch (error) { showStatus(error.message || 'Meal scan failed. Try another photo.', 'error'); }
-        finally { button.disabled = !scanReady; }
+        } catch (error) {
+            showStatus(error.name === 'AbortError' ? 'Scan cancelled. Your photo was not sent.' : (error.message || 'Meal scan failed. Try another photo.'), error.name === 'AbortError' ? '' : 'error');
+        } finally {
+            scanController = null;
+            cancel.classList.add('hidden');
+            button.removeAttribute('aria-busy');
+            button.querySelector('span').textContent = 'Read this plate';
+            button.disabled = !scanReady;
+        }
     });
+    $('meal-cancel-button').addEventListener('click', () => { if (scanController) scanController.abort(); });
 
     $('meal-barcode-form').addEventListener('submit', async (event) => {
         event.preventDefault();
         const barcode = $('meal-barcode').value.trim();
-        if (!serverReady) return showStatus('Start FitCalc with npm run start to look up product barcodes.', 'error');
+        if (!serverReady) return showStatus('Barcode lookup needs the meal service. Check your connection and reload.', 'error');
         if (!barcode) return showStatus('Enter the digits printed under the barcode.', 'error');
         const button = $('meal-barcode-form').querySelector('button'); button.disabled = true;
         showStatus('Looking for the package label…');
@@ -372,12 +535,52 @@
             const data = await response.json();
             if (!response.ok) throw new Error(data.error || 'Product lookup failed.');
             if (!draft) draft = { mealName: data.mealName || 'Packaged food', note: 'Label lookup · starting portion is 100 g; adjust it to the amount eaten.', confidence: 'label data', items: [] };
-            draft.items.push({ ...data.item, rangeLowGrams: 100, rangeHighGrams: 100, candidates: data.item.candidates, selectedId: data.item.candidates[0]?.id || '' });
+            draft.items.push({ ...data.item, baseGrams: 100, rangeLowGrams: 100, rangeHighGrams: 100, candidates: data.item.candidates, selectedId: data.item.candidates[0]?.id || '' });
             $('meal-barcode').value = '';
             showStatus('Package nutrition found. Check the amount in grams before logging.', 'ready');
             showDraft();
         } catch (error) { showStatus(error.message || 'Product lookup failed.', 'error'); }
         finally { button.disabled = !serverReady; }
+    });
+
+    // Manual entry for food the scan missed. Values are per 100 g so grams stay editable.
+    $('meal-manual-form').addEventListener('submit', (event) => {
+        event.preventDefault();
+        if (!draft) return;
+        const name = $('manual-name').value.trim();
+        const grams = Number($('manual-grams').value);
+        const calories = Number($('manual-calories').value);
+        const protein = Number($('manual-protein').value);
+        const carbs = Number($('manual-carbs').value);
+        const fat = Number($('manual-fat').value);
+        const error = $('manual-error');
+        const valid = name && Number.isFinite(grams) && grams >= 1 && grams <= 3000 && [calories, protein, carbs, fat].every((value) => Number.isFinite(value) && value >= 0);
+        if (!valid) { error.classList.add('visible'); return; }
+        error.classList.remove('visible');
+        const per100 = (value) => value / grams * 100;
+        const id = `manual-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        draft.items.push({
+            name,
+            amountGrams: grams,
+            baseGrams: grams,
+            rangeLowGrams: grams,
+            rangeHighGrams: grams,
+            candidates: [{
+                id,
+                label: `${name} · your entry`,
+                source: 'You',
+                nutrients: { calories: per100(calories), protein: per100(protein), carbs: per100(carbs), fat: per100(fat), fiber: null, saturatedFat: null, sodium: null, potassium: null, calcium: null, iron: null, vitaminC: null, vitaminA: null, vitaminB12: null, folate: null }
+            }],
+            selectedId: id
+        });
+        $('manual-name').value = '';
+        $('manual-calories').value = '';
+        $('manual-protein').value = '';
+        $('manual-carbs').value = '';
+        $('manual-fat').value = '';
+        $('manual-grams').value = '100';
+        renderItemRows(); recomputeDraft();
+        $('meal-search-status').textContent = 'Your entry was added. Check the values before saving.';
     });
 
     $('meal-add-button').addEventListener('click', () => {
@@ -387,12 +590,12 @@
             date: localDate(), title: draft.mealName, items: draft.items.map((item) => ({ ...item }))
         };
         const entries = getMeals(); entries.push(meal);
-        if (!safeSet(storageKey, JSON.stringify(entries))) return showStatus('Browser storage is full. Remove older site data before saving this meal.', 'error');
+        if (!safeSet(storageKey, JSON.stringify(entries))) return showStatus('Browser storage is full. Remove older data before saving this meal.', 'error');
         renderDailyLog();
         clearDraft('Added to today on this device. The photo was not saved.');
     });
 
-    $('meal-clear-draft').addEventListener('click', clearDraft);
+    $('meal-clear-draft').addEventListener('click', () => clearDraft());
     window.addEventListener('fitcalc:targets-updated', renderDailyLog);
     window.addEventListener('storage', (event) => { if (event.key === storageKey || event.key === 'fitcalc-results') { renderDailyLog(); if (draft) recomputeDraft(); } });
     checkService();

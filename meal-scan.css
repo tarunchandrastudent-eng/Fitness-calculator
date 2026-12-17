@@ -13,30 +13,40 @@
 .meal-service-status[data-state="ready"] { border-left-color: var(--protein); }
 .meal-service-status[data-state="error"] { border-left-color: var(--accent); color: var(--accent); }
 
-.meal-capture-grid {
+.meal-capture {
     display: grid;
-    grid-template-columns: minmax(0, 1.1fr) minmax(260px, .9fr);
-    gap: clamp(28px, 4vw, 48px);
+    grid-template-columns: minmax(0, 1.1fr) minmax(240px, .9fr);
+    gap: clamp(24px, 4vw, 44px);
     align-items: stretch;
+    margin: 0 0 24px;
 }
+.meal-capture-actions { display: flex; flex-direction: column; gap: 12px; }
+.meal-capture-preview {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-left: clamp(20px, 3vw, 32px);
+    border-left: 1px solid var(--rule);
+}
+.meal-capture-preview strong { font-size: 15px; font-weight: 600; }
 
 .meal-upload {
     position: relative;
     display: flex;
-    min-height: 260px;
+    min-height: 176px;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 8px;
-    padding: 28px;
+    padding: 22px;
     border: 1px dashed var(--rule-strong);
     background: none;
     text-align: center;
     cursor: pointer;
     transition: border-color .15s ease, background-color .15s ease;
 }
+.meal-upload-secondary { min-height: 64px; flex-direction: row; gap: 12px; }
 .meal-upload:hover, .meal-upload:focus-within { border-color: var(--accent); background: var(--paper-deep); }
-.meal-upload input { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .meal-upload-mark { color: var(--accent); font-family: var(--font-display); font-size: 1.6rem; line-height: 1; }
 .meal-upload strong { font-size: 15px; font-weight: 600; }
 .meal-upload > span:not(.meal-upload-mark) { color: var(--ink-faint); font-size: 12px; }
@@ -54,7 +64,8 @@
 .meal-capture-details label, .meal-barcode-form label { color: var(--ink); font-size: 13px; font-weight: 600; }
 .meal-capture-details textarea { min-height: 110px; resize: vertical; }
 .meal-help { margin: 0; color: var(--ink-faint); font-size: 12px; line-height: 1.5; }
-.meal-capture-details .meal-scan-button { margin-top: 4px; }
+.meal-scan-actions { display: flex; align-items: center; gap: 20px; margin-top: 4px; }
+.meal-capture-details .meal-scan-button { margin-top: 0; }
 
 .meal-scan-button, .meal-secondary-button {
     display: inline-flex;
@@ -77,7 +88,7 @@
 .meal-secondary-button { min-height: 44px; padding: 0 16px; }
 
 .meal-barcode-details { margin: 28px 0 0; padding: 14px 0 0; border-top: 1px solid var(--rule); }
-.meal-barcode-details summary { color: var(--ink-soft); font-size: 13px; font-weight: 600; cursor: pointer; }
+.meal-barcode-details summary { display: flex; align-items: center; min-height: 44px; color: var(--ink-soft); font-size: 13px; font-weight: 600; cursor: pointer; }
 .meal-barcode-form { display: flex; align-items: flex-end; gap: 20px; flex-wrap: wrap; margin: 14px 0 8px; }
 .meal-barcode-form label { flex-basis: 100%; }
 .meal-barcode-form input { flex: 1 1 220px; max-width: 260px; }
@@ -112,11 +123,29 @@
 .meal-items { display: grid; }
 .meal-item-row {
     display: grid;
-    grid-template-columns: minmax(130px, 1.1fr) 96px minmax(145px, 1.25fr) 32px;
+    grid-template-columns: minmax(120px, 1fr) 92px minmax(150px, 1.2fr) auto 32px;
     align-items: end;
-    gap: 16px;
+    gap: 12px 16px;
     padding: 14px 0;
     border-top: 1px solid var(--rule);
+}
+.meal-item-row > .meal-text-button { align-self: end; justify-self: start; }
+.meal-rematch {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px 16px;
+    padding: 10px 0 4px;
+}
+.meal-rematch label { grid-column: 1 / -1; color: var(--ink-faint); font-size: 11px; }
+.meal-rematch input {
+    min-height: 40px;
+    padding: 4px 0;
+    border: 0;
+    border-bottom: 1px solid var(--rule-strong);
+    background: none;
+    color: var(--ink);
+    font-size: 13px;
 }
 .meal-item-row:last-child { border-bottom: 1px solid var(--rule); }
 .meal-item-field { display: grid; min-width: 0; gap: 4px; }
@@ -202,20 +231,39 @@
 .meal-day-summary h4 { margin: 0 0 6px; font-size: 13px; font-weight: 600; }
 .meal-day-summary p { margin: 0; color: var(--ink-soft); font-size: 13px; line-height: 1.6; }
 
+.meal-manual { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--rule); }
+.meal-manual > summary { display: flex; align-items: center; min-height: 44px; color: var(--ink-soft); font-size: 13px; font-weight: 600; cursor: pointer; }
+.meal-manual[open] > summary { margin-bottom: 16px; }
+.meal-manual-form { margin: 0; }
+.meal-manual-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px 20px;
+    margin-bottom: 14px;
+}
+.meal-manual-form .meal-help { margin: 0 0 12px; }
+.meal-manual-form .field-error.visible { margin-top: 10px; }
+
 .meal-analysis-actions { display: flex; align-items: center; gap: 24px; margin-top: 24px; }
 .meal-analysis-actions .meal-scan-button { min-width: 240px; }
 .meal-text-button {
-    padding: 0 0 2px;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 2px;
     border: 0;
-    border-bottom: 1px solid var(--rule-strong);
     background: none;
     color: var(--ink-soft);
     font-size: 12px;
     font-weight: 500;
     cursor: pointer;
-    transition: color .15s ease, border-color .15s ease;
+    text-decoration: underline;
+    text-decoration-color: var(--rule-strong);
+    text-underline-offset: 4px;
+    transition: color .15s ease, text-decoration-color .15s ease;
 }
-.meal-text-button:hover { border-color: var(--accent); color: var(--accent); }
+.meal-text-button:hover { color: var(--accent); text-decoration-color: var(--accent); }
+.meal-text-button:disabled { color: var(--ink-faint); text-decoration-color: transparent; cursor: not-allowed; }
 .meal-source-note { margin: 14px 0 0; color: var(--ink-faint); font-size: 11px; line-height: 1.5; }
 
 /* Daily log -------------------------------------------------------- */
@@ -225,6 +273,30 @@
 .meal-daily-heading > span { color: var(--ink-faint); font-size: 12px; }
 .meal-day-progress { margin: 0 0 10px; color: var(--ink-soft); font-size: 12px; line-height: 1.6; }
 .meal-log-list { display: grid; }
+.meal-day-group {
+    margin-top: 14px;
+    padding-top: 10px;
+    border-top: 1px solid var(--rule-strong);
+}
+.meal-day-heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    color: var(--ink-faint);
+    font-size: 12px;
+}
+.meal-day-heading h4 { margin: 0; color: var(--ink); font-size: 13px; font-weight: 600; }
+.meal-undo {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 6px 0;
+    border-top: 1px solid var(--rule);
+    color: var(--ink-soft);
+    font-size: 12px;
+}
 .meal-log-row {
     display: flex;
     align-items: baseline;
@@ -236,30 +308,35 @@
     font-size: 12px;
 }
 .meal-log-row strong { color: var(--ink); font-size: 13px; font-weight: 600; }
+.meal-row-actions { display: flex; flex: 0 0 auto; gap: 14px; }
 .meal-log-row button {
+    min-height: 44px;
     padding: 0;
     border: 0;
-    border-bottom: 1px solid transparent;
     background: none;
     color: var(--accent);
     font-size: 11px;
     font-weight: 500;
     cursor: pointer;
 }
-.meal-log-row button:hover { border-color: var(--accent); }
+.meal-log-row button:hover { text-decoration: underline; text-underline-offset: 3px; }
 .meal-empty-log { margin: 0; color: var(--ink-faint); font-size: 12px; }
 
 /* Responsive ------------------------------------------------------- */
 
 @media (max-width: 900px) {
-    .meal-capture-grid { grid-template-columns: 1fr; }
-    .meal-upload { min-height: 200px; }
+    .meal-capture { grid-template-columns: 1fr; gap: 20px; }
+    .meal-upload { min-height: 150px; }
+    .meal-capture-preview { padding-left: 0; padding-top: 16px; border-left: 0; border-top: 1px solid var(--rule); }
     .meal-micro-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .meal-manual-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 760px) {
-    .meal-item-row { grid-template-columns: minmax(130px, 1fr) 90px 32px; }
+    .meal-item-row { grid-template-columns: minmax(0, 1fr) 90px 32px; }
     .meal-item-row .meal-item-candidate { grid-column: 1 / 3; grid-row: 2; }
+    .meal-item-row > .meal-text-button { grid-column: 1 / 3; grid-row: 3; }
+    .meal-item-row .meal-rematch { grid-row: 4; }
     .meal-item-row .meal-remove-item { grid-column: 3; grid-row: 1; }
     .meal-totals-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .meal-total-main { grid-column: 1 / -1; padding-left: 0; border-left: 0; }
@@ -270,11 +347,14 @@
 @media (max-width: 560px) {
     .meal-micro-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .meal-item-row { grid-template-columns: minmax(0, 1fr) 72px 30px; gap: 10px; }
-    .meal-log-row { flex-wrap: wrap; gap: 6px 16px; }
+    .meal-log-row { flex-wrap: wrap; gap: 4px 16px; }
+    .meal-row-actions { width: 100%; gap: 18px; }
+    .meal-day-heading { flex-direction: column; gap: 2px; }
     .meal-analysis-heading, .meal-daily-heading, .meal-micros-heading { flex-direction: column; align-items: flex-start; gap: 4px; }
     .meal-analysis-actions { flex-direction: column; align-items: stretch; gap: 12px; }
     .meal-analysis-actions .meal-scan-button { width: 100%; min-width: 0; }
     .meal-text-button { align-self: flex-start; }
+    .meal-manual-grid { grid-template-columns: 1fr; }
     .meal-barcode-form { flex-direction: column; align-items: stretch; }
     .meal-barcode-form input { max-width: none; }
 }
