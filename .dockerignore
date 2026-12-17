@@ -1,0 +1,14 @@
+# Keep local secrets and runtime data out of the build context.
+.env
+.env.*
+!.env.example
+var/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+node_modules/
+.git/
+docs/
+training/
+resume_render/
+resume_render_final/
