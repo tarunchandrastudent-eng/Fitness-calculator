@@ -403,6 +403,59 @@ test('sync pushes and pulls rows, keeps the newer copy, accepts tombstones, and 
     assert.deepEqual(otherUser.json.changes, { weighIns: [], meals: [] });
 });
 
+test('deletes can be sent with just the key, and keep the stored copy', async (t) => {
+    const app = await withApp(t);
+    assert.equal((await register(app, nextEmail('sync-tombstone'))).status, 201);
+
+    const seed = await app.request('/api/sync', {
+        method: 'POST',
+        body: {
+            since: 0,
+            changes: {
+                weighIns: [{ date: '2026-12-02', kg: 68.4, updatedAt: 1000, deleted: false }],
+                meals: [{ id: 'meal-9', date: '2026-12-02', title: 'Dinner', items: [{ name: 'Rice' }], updatedAt: 1000, deleted: false }]
+            }
+        }
+    });
+    assert.equal(seed.status, 200);
+    const cursor = seed.json.cursor;
+
+    // The browser sends deletes without the record body.
+    const deleted = await app.request('/api/sync', {
+        method: 'POST',
+        body: {
+            since: cursor,
+            changes: {
+                weighIns: [{ date: '2026-12-02', updatedAt: 2000, deleted: true }],
+                meals: [{ id: 'meal-9', updatedAt: 2000, deleted: true }]
+            }
+        }
+    });
+    assert.equal(deleted.status, 200);
+    assert.deepEqual(deleted.json.changes.weighIns, [
+        { date: '2026-12-02', kg: 68.4, updatedAt: 2000, deleted: true }
+    ]);
+    assert.deepEqual(deleted.json.changes.meals, [
+        { id: 'meal-9', date: '2026-12-02', title: 'Dinner', items: [{ name: 'Rice' }], updatedAt: 2000, deleted: true }
+    ]);
+
+    // A delete for a row the server never stored is accepted and echoed back once.
+    const unknown = await app.request('/api/sync', {
+        method: 'POST',
+        body: { since: deleted.json.cursor, changes: { weighIns: [{ date: '2026-11-01', updatedAt: 3000, deleted: true }] } }
+    });
+    assert.equal(unknown.status, 200);
+    assert.equal(unknown.json.changes.weighIns.length, 1);
+    assert.equal(unknown.json.changes.weighIns[0].deleted, true);
+
+    // A live row still needs a valid weight.
+    const bad = await app.request('/api/sync', {
+        method: 'POST',
+        body: { since: 0, changes: { weighIns: [{ date: '2026-12-03', updatedAt: 4000, deleted: false }] } }
+    });
+    assert.equal(bad.status, 400);
+});
+
 test('sync validation rejects negative cursors, bad rows, oversized batches and oversized meals', async (t) => {
     const app = await withApp(t);
     assert.equal((await register(app, nextEmail('sync-invalid'))).status, 201);
