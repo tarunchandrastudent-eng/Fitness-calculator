@@ -11,6 +11,12 @@ Thumbs.db
 __pycache__/
 .ipynb_checkpoints/
 
+# SQLite runtime data
+var/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+
 # Private or generated local files
 .opencode/
 resume_render/

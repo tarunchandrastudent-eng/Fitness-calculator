@@ -370,7 +370,7 @@ main { display: block; }
 .input-hint a { color: var(--ink-soft); }
 .input-hint a:hover { color: var(--accent); }
 
-input[type="number"], input[type="text"], select, textarea {
+input[type="number"], input[type="text"], input[type="email"], input[type="password"], select, textarea {
     width: 100%;
     min-height: 44px;
     padding: 6px 0;
@@ -385,7 +385,7 @@ input[type="number"], input[type="text"], select, textarea {
 input::placeholder, textarea::placeholder { color: var(--ink-soft); opacity: 1; }
 input[aria-invalid="true"], select[aria-invalid="true"] { border-bottom-color: var(--accent); }
 .input-with-unit:has(input[aria-invalid="true"]) { border-bottom-color: var(--accent); }
-input[type="number"]:focus, input[type="text"]:focus, select:focus, textarea:focus {
+input[type="number"]:focus, input[type="text"]:focus, input[type="email"]:focus, input[type="password"]:focus, select:focus, textarea:focus {
     border-bottom-color: var(--accent);
 }
 .input-with-unit {
@@ -747,6 +747,21 @@ select {
 .data-table td { color: var(--ink-soft); }
 .data-actions { margin: 20px 0 0; }
 
+/* Optional account -------------------------------------------------- */
+
+.account { margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--rule-strong); }
+.account h3 { margin: 0 0 8px; font-family: var(--font-display); font-size: 1.5rem; font-weight: 400; letter-spacing: -.02em; }
+.account-intro { max-width: 62ch; margin: 0; color: var(--ink-soft); font-size: 13px; line-height: 1.6; }
+.account-status { margin: 12px 0 0; color: var(--ink-faint); font-size: 12px; line-height: 1.5; }
+.account-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 32px; margin-top: 20px; }
+.account-form .field-hint { margin: 0; color: var(--ink-faint); font-size: 12px; line-height: 1.5; }
+.account-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; grid-column: 1 / -1; margin-top: 4px; }
+.account-signed-in { margin-top: 20px; }
+.account-identity { margin: 0; color: var(--ink); font-size: 14px; }
+.account-details { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--rule); }
+.account-details summary { display: flex; align-items: center; min-height: 44px; color: var(--ink-soft); font-size: 13px; font-weight: 600; cursor: pointer; }
+.account-details p { max-width: 62ch; margin: 4px 0 0; color: var(--ink-soft); font-size: 13px; line-height: 1.6; }
+
 /* Print summary ---------------------------------------------------- */
 
 .print-summary { display: none; }
@@ -826,6 +841,7 @@ select {
     .weight-log-form .reset-btn { align-self: stretch; width: 100%; }
     .calibration-output { flex-direction: column; align-items: flex-start; }
     .history-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 16px; }
+    .account-form { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 480px) {

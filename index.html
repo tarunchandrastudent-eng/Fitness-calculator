@@ -4,17 +4,17 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#f6f3ea">
-    <meta name="description" content="Free adult BMI and calorie calculator with a meal-photo scan. No account, no ads. Estimates recognise Indian dishes; only the photo you scan is sent for analysis.">
+    <meta name="description" content="Free adult BMI and calorie calculator with a meal-photo scan. No account needed, no ads. Estimates recognise Indian dishes; only the photo you scan is sent for analysis.">
     <meta name="author" content="FitCalc">
 
     <meta property="og:title" content="BMI & Calorie Calculator | FitCalc">
-    <meta property="og:description" content="Adult BMI, daily calorie burn and protein targets, plus a free meal-photo scan you can correct. No account, no ads.">
+    <meta property="og:description" content="Adult BMI, daily calorie burn and protein targets, plus a free meal-photo scan you can correct. No account needed, no ads.">
     <meta property="og:type" content="website">
     <meta property="og:locale" content="en_IN">
 
     <title>BMI &amp; Calorie Calculator | FitCalc</title>
 
-    <script>try{var t=localStorage.getItem('fitcalc-theme');if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;document.documentElement.className='theme-'+t;}catch(e){}</script>
+    <script src="theme-boot.js"></script>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%231a211b'/%3E%3Ctext x='32' y='46' font-family='Georgia,serif' font-size='38' fill='%23f6f3ea' text-anchor='middle'%3EF%3C/text%3E%3Ccircle cx='46' cy='44' r='3' fill='%23b23a1f'/%3E%3C/svg%3E">
     <link rel="manifest" href="manifest.json">
     <link rel="stylesheet" href="style.css">
@@ -41,7 +41,7 @@
             </div>
             <div class="hero">
                 <div class="hero-main">
-                    <p class="issue-line"><span>Free</span> No account · Adults 18+</p>
+                    <p class="issue-line"><span>Free</span> · No account needed · Adults 18+</p>
                     <h1>Your daily calories and protein, <em>worked out.</em></h1>
                     <p class="hero-deck">Enter your age, height, weight and goal to get your daily calorie target, protein, carbs and fat grams, and BMI — with the method shown. You can also photograph a meal to log it; every match is yours to check before it is saved.</p>
                     <p class="resume-note hidden" id="resume-note"></p>
@@ -426,14 +426,14 @@
                     <p class="section-number" aria-hidden="true">04</p>
                     <div class="section-heading">
                         <h2 id="trend-title">Your weight trend</h2>
-                        <p class="section-description">Log your weight to see how it changes. Seven weigh-ins across 14 days unlock a personal daily calorie estimate. Everything stays in this browser.</p>
+                        <p class="section-description">Log your weight to see how it changes. Seven weigh-ins across 14 days unlock a personal daily calorie estimate. Weigh-ins stay in this browser unless you sign in to sync.</p>
                     </div>
                 </div>
 
                 <section class="progress" aria-labelledby="progress-title">
                     <div class="subhead">
                         <h3 id="progress-title">Weight log</h3>
-                        <p>Stored in this browser only.</p>
+                        <p>Stored in this browser; synced only if you sign in.</p>
                     </div>
                     <form id="weight-log-form" class="weight-log-form">
                         <label for="log-weight">Today's weight</label>
@@ -489,7 +489,7 @@
                 <div class="section-head">
                     <div class="section-heading">
                         <h2 id="data-title">Privacy &amp; data</h2>
-                        <p class="section-description">What stays here, what leaves, and how to remove it.</p>
+                        <p class="section-description">What stays here, what leaves, and how to remove it. An account is optional; without one, everything stays in this browser.</p>
                     </div>
                 </div>
                 <div class="data-table-wrap">
@@ -500,13 +500,73 @@
                         </thead>
                         <tbody>
                             <tr><td>Age, sex, height, weight, goal, waist, body fat</td><td>This browser only</td><td>Saved locally so you can return</td></tr>
-                            <tr><td>Weight log and food log</td><td>This browser only</td><td>Until you clear it</td></tr>
+                            <tr><td>Weight log and food log</td><td>This browser; also the FitCalc server only if you sign in</td><td>In this browser until you clear it; on the server until you delete your account</td></tr>
+                            <tr><td>Account email and synced logs (only if you create an account)</td><td>FitCalc server (SQLite on the host)</td><td>Until you delete your account</td></tr>
                             <tr><td>Meal photo and note</td><td>Sent to Google Gemini for identification</td><td>Not stored by FitCalc</td></tr>
                             <tr><td>Barcode digits</td><td>Sent to Open Food Facts</td><td>Not stored by FitCalc</td></tr>
                             <tr><td>Page load</td><td>Your internet provider and hosting logs see the request</td><td>No cookies, no analytics, no ads</td></tr>
                         </tbody>
                     </table>
                 </div>
+                <section class="account" aria-labelledby="account-title">
+                    <h3 id="account-title">Optional account and sync</h3>
+                    <p class="account-intro">No account is needed. Create one only if you want your weigh-ins and meal log on another browser or device. Your details and estimate still stay on this device.</p>
+                    <p class="account-status" id="account-status" aria-live="polite">Signed out. Everything stays in this browser.</p>
+                    <form class="account-form" id="account-form" novalidate>
+                        <div class="input-group">
+                            <label for="account-email">Email</label>
+                            <input type="email" id="account-email" name="account-email" autocomplete="email" inputmode="email">
+                            <p class="field-hint">Used only to sign in. No newsletter.</p>
+                        </div>
+                        <div class="input-group">
+                            <label for="account-password">Password</label>
+                            <input type="password" id="account-password" name="account-password" autocomplete="current-password" minlength="10">
+                            <p class="field-hint">At least 10 characters.</p>
+                        </div>
+                        <div class="account-actions">
+                            <button type="submit" class="calculate-btn" id="account-sign-in">Sign in</button>
+                            <button type="button" class="text-button" id="account-register">Create account</button>
+                        </div>
+                    </form>
+                    <div class="account-signed-in hidden" id="account-signed-in">
+                        <p class="account-identity">Signed in as <strong id="account-email-label"></strong>.</p>
+                        <div class="account-actions">
+                            <button type="button" class="text-button" id="account-sync-now">Sync now</button>
+                            <button type="button" class="text-button" id="account-sign-out">Sign out</button>
+                            <button type="button" class="text-button" id="account-download">Download cloud copy</button>
+                        </div>
+                        <details class="account-details">
+                            <summary>Change password</summary>
+                            <form class="account-form" id="account-password-form" novalidate>
+                                <div class="input-group">
+                                    <label for="account-current-password">Current password</label>
+                                    <input type="password" id="account-current-password" name="account-current-password" autocomplete="current-password">
+                                </div>
+                                <div class="input-group">
+                                    <label for="account-new-password">New password</label>
+                                    <input type="password" id="account-new-password" name="account-new-password" autocomplete="new-password" minlength="10">
+                                    <p class="field-hint">At least 10 characters.</p>
+                                </div>
+                                <div class="account-actions">
+                                    <button type="submit" class="calculate-btn" id="account-change-password">Change password</button>
+                                </div>
+                            </form>
+                        </details>
+                        <details class="account-details">
+                            <summary>Delete account</summary>
+                            <p>This deletes the account and every synced weigh-in and meal from the server. Data in this browser stays until you delete it above.</p>
+                            <form class="account-form" id="account-delete-form" novalidate>
+                                <div class="input-group">
+                                    <label for="account-delete-password">Password</label>
+                                    <input type="password" id="account-delete-password" name="account-delete-password" autocomplete="current-password">
+                                </div>
+                                <div class="account-actions">
+                                    <button type="submit" class="text-button danger-text" id="account-delete">Delete account</button>
+                                </div>
+                            </form>
+                        </details>
+                    </div>
+                </section>
                 <p class="data-actions"><button type="button" class="text-button danger-text" id="delete-local-data">Delete all local FitCalc data</button></p>
             </section>
         </main>
@@ -526,5 +586,6 @@
 
     <script src="script.js" defer></script>
     <script src="meal-scan.js" defer></script>
+    <script src="account.js" defer></script>
 </body>
 </html>

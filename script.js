@@ -22,6 +22,9 @@
     const safeSet = (key, value) => { try { localStorage.setItem(key, value); return true; } catch (_) { return false; } };
     const safeRemove = (key) => { try { localStorage.removeItem(key); } catch (_) {} };
 
+    // Tells the optional account sync that local data changed.
+    const dataChanged = () => window.dispatchEvent(new Event('fitcalc:data-changed'));
+
     // Theme: the head script applies the stored or system theme before paint.
     const themeKey = 'fitcalc-theme';
     function setTheme(theme) {
@@ -571,6 +574,7 @@
                 safeSet(historyKey, JSON.stringify(updated));
                 if (lastResults && lastResults.tdeeSource === 'trend') lastResults.calibrationStale = true;
                 updateProgress();
+                dataChanged();
                 toast(`Removed ${entry.date}.`);
             });
             row.append(date, weight, remove);
@@ -610,6 +614,7 @@
         const entry = { date: today, kg };
         if (index >= 0) history[index] = entry; else history.push(entry);
         if (!safeSet(historyKey, JSON.stringify(history))) { showWeightError('This browser’s storage is full. Delete older FitCalc data to keep logging.'); return; }
+        dataChanged();
         $('log-weight').value = '';
         $('log-weight').removeAttribute('aria-invalid');
         $('log-weight-error').classList.remove('visible');
@@ -625,6 +630,7 @@
         if (!history.length) { toast('There is no weight history to clear.'); return; }
         if (!window.confirm(`Delete all ${history.length} weigh-ins from this browser? This cannot be undone.`)) return;
         safeRemove(historyKey);
+        dataChanged();
         calibrationEstimate = null;
         if (lastResults && lastResults.tdeeSource === 'trend') {
             lastResults.tdee = Number.isFinite(lastResults.formulaTdee) ? lastResults.formulaTdee : lastResults.tdee;
@@ -658,6 +664,7 @@
             const merged = new Map(readHistory().map((entry) => [entry.date, entry]));
             incoming.forEach((entry) => merged.set(entry.date, { date: entry.date, kg: Number(entry.kg) }));
             safeSet(historyKey, JSON.stringify([...merged.values()]));
+            dataChanged();
             if (payload.averageIntake) { $('average-intake').value = String(payload.averageIntake); safeSet(averageIntakeKey, String(payload.averageIntake)); }
             calibrationEstimate = null;
             updateProgress();
@@ -670,6 +677,7 @@
     $('delete-local-data').addEventListener('click', () => {
         if (!window.confirm('Delete everything FitCalc saved in this browser: your details, weight log, food log and saved estimate? This cannot be undone.')) return;
         ['fitcalc-results', historyKey, averageIntakeKey, 'fitcalc-meal-log-v1'].forEach(safeRemove);
+        dataChanged();
         calibrationEstimate = null;
         resetCalculator();
         updateProgress();
@@ -723,4 +731,6 @@
     updateLiveBmi();
     updateProgress();
     buildPrintSummary();
+    // Synced records arrive in localStorage; re-render without a reload.
+    window.addEventListener('fitcalc:sync-applied', updateProgress);
 })();

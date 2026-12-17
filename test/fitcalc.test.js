@@ -539,8 +539,19 @@ test('No alert() in JS', () => {
 // ── Product guarantees added in the redesign ────────────────────────────────
 
 const mealJs = fs.readFileSync(path.join(projectRoot, 'meal-scan.js'), 'utf8');
-const serverJs = fs.readFileSync(path.join(projectRoot, 'server.mjs'), 'utf8');
+const serverJs = [
+    fs.readFileSync(path.join(projectRoot, 'server.mjs'), 'utf8'),
+    ...readModuleSources(path.join(projectRoot, 'src'))
+].join('\n');
 const mealCss = fs.readFileSync(path.join(projectRoot, 'meal-scan.css'), 'utf8');
+
+function readModuleSources(dir) {
+    return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) return readModuleSources(full);
+        return entry.name.endsWith('.mjs') ? [fs.readFileSync(full, 'utf8')] : [];
+    });
+}
 
 test('HTML: has a skip link and a main landmark', () => {
     assert(/class="skip-link" href="#(main|calculator)"/.test(html), 'Missing skip link');
@@ -609,6 +620,12 @@ test('Server: food search, compression and font allowlist exist', () => {
     assert(/\/api\/food-search/.test(serverJs), 'Missing food-search endpoint');
     assert(/gzipSync/.test(serverJs), 'Static assets are not compressed');
     assert(/fonts\[\\\\\/\]/.test(serverJs), 'Font files are not served');
+});
+
+test('Server: optional accounts, sync and export endpoints exist', () => {
+    for (const route of ['/api/auth/register', '/api/auth/login', '/api/auth/logout', '/api/auth/me', '/api/sync', '/api/account/export']) {
+        assert(serverJs.includes(route), `Missing ${route} route`);
+    }
 });
 
 test('Meal CSS: capture, history and manual blocks have styles', () => {

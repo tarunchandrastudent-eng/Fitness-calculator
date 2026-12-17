@@ -1,0 +1,56 @@
+services:
+  fitcalc:
+    build: .
+    restart: unless-stopped
+    # Loopback only by default: reach it through a local proxy or tunnel.
+    ports:
+      - "127.0.0.1:4173:4173"
+    env_file: .env
+    volumes:
+      - fitcalc-data:/app/var
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:4173/api/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  fitcalc-data:
+
+# Optional: put HTTPS in front with Caddy.
+#
+#  1. Point a DNS name at this host and set in .env:
+#       ALLOWED_ORIGINS=https://fitcalc.example.com
+#       TLS_TERMINATED=true
+#     Leave TRUST_PROXY=false unless Caddy is the only thing that can reach
+#     the container and you want its X-Forwarded-For header trusted.
+#  2. Remove (or keep loopback-only) the "ports" mapping above; Caddy reaches
+#     the app over the compose network at fitcalc:4173.
+#  3. Create a Caddyfile next to this file containing:
+#       fitcalc.example.com {
+#           reverse_proxy fitcalc:4173
+#       }
+#  4. Uncomment the block below and run `docker compose up --build`.
+#
+#  caddy:
+#    image: caddy:2-alpine
+#    restart: unless-stopped
+#    ports:
+#      - "80:80"
+#      - "443:443"
+#    volumes:
+#      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+#      - caddy-data:/data
+#      - caddy-config:/config
+#    depends_on:
+#      - fitcalc
+#
+#  volumes:
+#    caddy-data:
+#    caddy-config:

@@ -1,0 +1,98 @@
+import { createHash } from 'node:crypto';
+
+const cookieName = 'fitcalc_session';
+
+export function applySecurityHeaders(response, config) {
+    response.setHeader('content-security-policy', [
+        "default-src 'self'",
+        "script-src 'self'",
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data: blob:",
+        "font-src 'self'",
+        "connect-src 'self'",
+        "media-src 'self' blob:",
+        "object-src 'none'",
+        "base-uri 'none'",
+        "form-action 'self'",
+        "frame-ancestors 'none'"
+    ].join('; '));
+    response.setHeader('x-content-type-options', 'nosniff');
+    response.setHeader('referrer-policy', 'strict-origin-when-cross-origin');
+    response.setHeader('permissions-policy', 'camera=(self), microphone=(), geolocation=()');
+    response.setHeader('cross-origin-opener-policy', 'same-origin');
+    if (config.tlsTerminated) response.setHeader('strict-transport-security', 'max-age=31536000; includeSubDomains');
+}
+
+export function sendJson(response, status, body, headers = {}) {
+    response.writeHead(status, {
+        'content-type': 'application/json; charset=utf-8',
+        'cache-control': 'no-store',
+        ...headers
+    });
+    response.end(JSON.stringify(body));
+}
+
+export function sendError(response, status, message, code, headers = {}) {
+    sendJson(response, status, code ? { error: message, code } : { error: message }, headers);
+}
+
+export async function readJson(request, limit = 64 * 1024) {
+    const declared = Number(request.headers['content-length'] || 0);
+    if (declared > limit) throw Object.assign(new Error('Request is too large.'), { status: 413 });
+    const chunks = [];
+    let size = 0;
+    for await (const chunk of request) {
+        size += chunk.length;
+        if (size > limit) throw Object.assign(new Error('Request is too large.'), { status: 413 });
+        chunks.push(chunk);
+    }
+    try {
+        return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    } catch {
+        throw Object.assign(new Error('Send a valid JSON request.'), { status: 400 });
+    }
+}
+
+export function parseCookies(request) {
+    const cookies = {};
+    for (const part of String(request.headers.cookie || '').split(';')) {
+        const index = part.indexOf('=');
+        if (index < 1) continue;
+        cookies[part.slice(0, index).trim()] = decodeURIComponent(part.slice(index + 1).trim());
+    }
+    return cookies;
+}
+
+export function setSessionCookie(response, token, config) {
+    const parts = [
+        `${cookieName}=${encodeURIComponent(token)}`,
+        'HttpOnly',
+        'Path=/',
+        'SameSite=Lax',
+        `Max-Age=${config.sessionDays * 86400}`
+    ];
+    if (config.tlsTerminated) parts.push('Secure');
+    response.setHeader('set-cookie', parts.join('; '));
+}
+
+export function clearSessionCookie(response) {
+    response.setHeader('set-cookie', `${cookieName}=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0`);
+}
+
+export function clientIp(request, config) {
+    if (config.trustProxy) {
+        const forwarded = String(request.headers['x-forwarded-for'] || '').split(',')[0].trim();
+        if (forwarded) return forwarded;
+    }
+    return request.socket?.remoteAddress || 'unknown';
+}
+
+export function ipKey(ip) {
+    const value = String(ip || '').replace(/^::ffff:/i, '');
+    if (!value.includes(':')) return value;
+    return value.split(':').slice(0, 4).join(':');
+}
+
+export function hashIp(ip) {
+    return createHash('sha256').update(String(ip || '')).digest('hex').slice(0, 12);
+}

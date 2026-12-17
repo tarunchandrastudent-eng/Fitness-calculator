@@ -21,6 +21,8 @@
 
     function safeGet(key) { try { return localStorage.getItem(key); } catch (_) { return null; } }
     function safeSet(key, value) { try { localStorage.setItem(key, value); return true; } catch (_) { return false; } }
+    // Tells the optional account sync that local data changed.
+    function dataChanged() { window.dispatchEvent(new Event('fitcalc:data-changed')); }
     function localDate(offsetDays = 0) {
         const now = new Date();
         now.setDate(now.getDate() + offsetDays);
@@ -359,6 +361,7 @@
                 safeSet(storageKey, JSON.stringify(all));
                 undoState = null;
                 clearTimeout(undoTimer);
+                dataChanged();
                 renderDailyLog(); if (draft) recomputeDraft();
             });
             undo.append(button);
@@ -394,6 +397,7 @@
                     const all = getMeals();
                     all.push({ ...meal, id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, date: localDate(), items: meal.items.map((item) => ({ ...item })) });
                     if (!safeSet(storageKey, JSON.stringify(all))) return showStatus('This browser’s storage is full. Delete older FitCalc data before logging this meal.', 'error');
+                    dataChanged();
                     renderDailyLog(); if (draft) recomputeDraft();
                 });
 
@@ -403,6 +407,7 @@
                     draft = { mealName: meal.title || 'Meal', note: '', confidence: 'label data', items: meal.items.map((item) => ({ ...item, baseGrams: item.baseGrams || item.amountGrams })) };
                     const all = getMeals().filter((entry) => entry.id !== meal.id);
                     safeSet(storageKey, JSON.stringify(all));
+                    dataChanged();
                     renderDailyLog();
                     showStatus('Editing a logged meal. Add it again to save your changes.', 'ready');
                     showDraft();
@@ -416,6 +421,7 @@
                     if (index < 0) return;
                     const [removed] = all.splice(index, 1);
                     if (!safeSet(storageKey, JSON.stringify(all))) return showStatus('This browser’s storage is full. The meal was not removed.', 'error');
+                    dataChanged();
                     undoState = { meal: removed, index };
                     clearTimeout(undoTimer);
                     undoTimer = setTimeout(() => { undoState = null; renderDailyLog(); }, 8000);
@@ -591,6 +597,7 @@
         };
         const entries = getMeals(); entries.push(meal);
         if (!safeSet(storageKey, JSON.stringify(entries))) return showStatus('This browser’s storage is full. Delete older FitCalc data before saving this meal.', 'error');
+        dataChanged();
         renderDailyLog();
         clearDraft('Added to today on this device. The photo was not saved.');
     });
