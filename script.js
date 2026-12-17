@@ -195,7 +195,11 @@
             const li = document.createElement('li');
             const link = document.createElement('a');
             link.href = `#${item.control}`;
-            link.textContent = `${$(item.control)?.previousElementSibling?.textContent?.trim() || item.field}: ${item.message}`;
+            // Name the link from the visible <label>, not the field key.
+            const labelText = $(item.control)?.labels?.[0]?.textContent?.trim()
+                || $(item.control)?.previousElementSibling?.textContent?.trim()
+                || item.field;
+            link.textContent = `${labelText}: ${item.message}`;
             link.addEventListener('click', (event) => {
                 event.preventDefault();
                 const control = $(item.control);
@@ -341,6 +345,7 @@
         });
         $('insights-section').classList.remove('hidden');
         resultsSection.classList.remove('hidden');
+        $('contents-numbers').href = '#results-section';
         $('reset-btn').classList.remove('hidden');
         $('share-btn').disabled = false;
         $('nav-numbers').classList.remove('hidden');
@@ -393,6 +398,7 @@
         $('calibration-output').classList.add('hidden');
         clearErrors();
         resultsSection.classList.add('hidden');
+        $('contents-numbers').href = '#calculator';
         $('insights-section').classList.add('hidden');
         $('reset-btn').classList.add('hidden');
         $('share-btn').disabled = true;

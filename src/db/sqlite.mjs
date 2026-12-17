@@ -226,6 +226,8 @@ export function openDatabase(filePath) {
     for (const [kind, entry] of Object.entries(cacheStmts)) {
         entry.prune.run(Date.now() - PRUNE_MS[kind]);
     }
+    // Dead sessions of users who never return would otherwise accumulate forever.
+    stmt.sessionDeleteExpired.run(Date.now());
 
     function cacheStatements(kind) {
         const entry = cacheStmts[kind];

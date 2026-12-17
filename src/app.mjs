@@ -224,11 +224,11 @@ export function createApp({ config, db, providers, now = Date.now, log = console
             const status = Number(error.status) || 500;
             errorCode = error.code;
             if (status >= 500 && log && typeof log.error === 'function') {
-                log.error(`Request failed (${status}${error.code ? ` ${error.code}` : ''}): ${error.message}`);
+                log.error(`Request failed (id ${requestId}) (${status}${error.code ? ` ${error.code}` : ''}): ${error.message}`);
             }
             if (!response.headersSent) {
                 const message = status >= 500 && !error.code ? 'The request could not be completed.' : error.message;
-                sendError(response, status, message, error.code);
+                sendError(response, status, message, error.code, { 'x-request-id': requestId });
             } else {
                 response.end();
             }

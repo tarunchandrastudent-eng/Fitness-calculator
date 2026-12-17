@@ -572,7 +572,8 @@ test('HTML: print summary lives outside the page container', () => {
 
 test('HTML: fonts are self-hosted and no tracker script is present', () => {
     assert(!/fonts\.googleapis|fonts\.gstatic/.test(html), 'External font host still referenced');
-    assert(!/<link[^>]+preload[^>]+\.woff2/.test(html), 'Unused font preload competes with first paint');
+    // Preloads for the two faces that would otherwise swap late are allowed; only unused ones (the italic face) must not be preloaded.
+    assert(!/<link[^>]+preload[^>]+newsreader-latin-italic/.test(html), 'Unused font preload competes with first paint');
     assert(!/googletagmanager|google-analytics|gtag\(/.test(html), 'Analytics script found despite privacy claim');
 });
 

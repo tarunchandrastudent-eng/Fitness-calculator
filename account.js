@@ -271,7 +271,15 @@
     async function submitCredentials(path) {
         const email = $('account-email').value.trim();
         const password = $('account-password').value;
-        if (!email || !password) { setStatus('Enter your email and password.'); return; }
+        if (!email || !password) {
+            setStatus('Enter your email and password.');
+            for (const control of [$('account-email'), $('account-password')]) {
+                const empty = !control.value;
+                control.setAttribute('aria-invalid', String(empty));
+                if (empty) control.setAttribute('aria-describedby', 'account-status');
+            }
+            return;
+        }
         const buttons = [$('account-sign-in'), $('account-register')];
         buttons.forEach((button) => { button.disabled = true; });
         try {

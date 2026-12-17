@@ -14,11 +14,15 @@ services:
           "CMD",
           "node",
           "-e",
-          "fetch('http://127.0.0.1:4173/api/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+          "fetch('http://127.0.0.1:4173/api/ready').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
         ]
       interval: 30s
       timeout: 5s
       retries: 3
+    # .env sets HOST=127.0.0.1 for local runs; inside the container the server
+    # must bind all interfaces or the published port is unreachable.
+    environment:
+      HOST: 0.0.0.0
 
 volumes:
   fitcalc-data:

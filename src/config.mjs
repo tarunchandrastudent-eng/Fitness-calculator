@@ -44,6 +44,11 @@ export function loadConfig(env = process.env, root = process.cwd()) {
             throw new Error(`ALLOWED_ORIGINS entry "${origin}" must look like https://example.com (no path, no wildcard).`);
         }
     }
+    // https origins imply real TLS in front; without TLS_TERMINATED the session
+    // cookie would ship without Secure and HSTS would be missing, so fail loudly.
+    if (!readBoolean(env.TLS_TERMINATED, false) && allowedOrigins.some((origin) => origin.startsWith('https://'))) {
+        throw new Error('ALLOWED_ORIGINS contains an https origin: set TLS_TERMINATED=true once TLS terminates at your proxy.');
+    }
     const model = String(env.GEMINI_MODEL || 'gemini-3.8-flash').replace(/[^A-Za-z0-9._-]/g, '') || 'gemini-3.8-flash';
     return Object.freeze({
         root: projectRoot,

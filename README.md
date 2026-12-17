@@ -41,7 +41,7 @@ What the server does today:
 
 - Passwords are hashed with scrypt (N=32768, r=8, p=1, 16-byte salt, 64-byte key). Signing in upgrades a hash that was stored with an older work factor.
 - Sessions are random 32-byte tokens; only their SHA-256 hash is stored. The cookie is `HttpOnly` and `SameSite=Lax`, and adds `Secure` when `TLS_TERMINATED=true`. Sessions expire after `SESSION_DAYS` and changing the password signs out every other device.
-- Rate limits: 5 photo scans, 30 food searches, 20 barcode lookups and 60 syncs per minute; 30 auth actions per 15 minutes per IP; 5 failed-or-any logins per 15 minutes per email. Limits respond with `429` and `Retry-After`.
+- Rate limits: 5 photo scans, 30 food searches, 20 barcode lookups and 60 syncs per minute; 30 auth actions per 15 minutes per IP; 5 failed logins per 15 minutes per email and IP combination (successful sign-in clears the count). Limits respond with `429` and `Retry-After`.
 - A daily cap on Gemini meal scans (`MAX_DAILY_SCANS`) and a 256 KB sync body limit, 3 MB photo limit, and 10 s header / 30 s request timeouts.
 - Origin and Content-Type checks on every state-changing request (`ALLOWED_ORIGINS`). No `Access-Control-Allow-Origin` header is ever sent, so other origins cannot read responses.
 - A Content Security Policy with `script-src 'self'; style-src 'self'` (no inline script or style), plus `X-Frame-Options: DENY`, `nosniff`, a referrer policy, `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy`, and HSTS when `TLS_TERMINATED=true`.

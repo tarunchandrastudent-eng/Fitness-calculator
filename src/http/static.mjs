@@ -3,13 +3,15 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
-export const staticFiles = new Set(['index.html', 'style.css', 'meal-scan.css', 'script.js', 'meal-scan.js', 'account.js', 'theme-boot.js', 'manifest.json']);
+export const staticFiles = new Set(['index.html', 'style.css', 'meal-scan.css', 'script.js', 'meal-scan.js', 'account.js', 'theme-boot.js', 'manifest.json', 'robots.txt', 'sitemap.xml']);
 
 const contentTypes = {
     '.html': 'text/html; charset=utf-8',
     '.css': 'text/css; charset=utf-8',
     '.js': 'text/javascript; charset=utf-8',
-    '.json': 'application/json; charset=utf-8',
+    '.json': 'application/manifest+json; charset=utf-8',
+    '.txt': 'text/plain; charset=utf-8',
+    '.xml': 'application/xml; charset=utf-8',
     '.woff2': 'font/woff2'
 };
 const compressible = new Set(['.html', '.css', '.js', '.json']);
@@ -45,6 +47,7 @@ function serveAsset(request, response, fileName, body) {
         headers.vary = 'accept-encoding';
     }
     response.writeHead(200, headers);
+    headers['content-length'] = String(payload.length);
     response.end(method === 'HEAD' ? undefined : payload);
 }
 

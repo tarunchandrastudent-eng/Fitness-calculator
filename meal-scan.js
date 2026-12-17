@@ -18,6 +18,7 @@
     let scanController = null;
     let undoState = null;
     let undoTimer = null;
+    let editingMealId = null;
 
     function safeGet(key) { try { return localStorage.getItem(key); } catch (_) { return null; } }
     function safeSet(key, value) { try { localStorage.setItem(key, value); return true; } catch (_) { return false; } }
@@ -406,11 +407,12 @@
                 edit.type = 'button';
                 edit.addEventListener('click', () => {
                     draft = { mealName: meal.title || 'Meal', note: '', confidence: 'label data', items: meal.items.map((item) => ({ ...item, baseGrams: item.baseGrams || item.amountGrams })) };
-                    const all = getMeals().filter((entry) => entry.id !== meal.id);
-                    safeSet(storageKey, JSON.stringify(all));
+                    // The saved meal stays until the edited draft is added, so a
+                    // discarded edit cannot silently delete the logged meal.
+                    editingMealId = meal.id;
                     dataChanged();
                     renderDailyLog();
-                    showStatus('Editing a logged meal. Add it again to save your changes.', 'ready');
+                    showStatus('Editing a logged meal. It stays in your log until you add the changes.', 'ready');
                     showDraft();
                 });
 
@@ -516,6 +518,10 @@
             const data = await response.json();
             if (!response.ok) throw new Error(data.error || 'Meal scan failed. Try another photo.');
             draft = normalizeDraft(data);
+            if (!draft.items.length) {
+                showStatus('No food found in that photo. Try a clearer photo, or add the items yourself below.', 'error');
+                return;
+            }
             showStatus('Check each food and amount before adding it to your log.', 'ready');
             showDraft();
         } catch (error) {
@@ -594,17 +600,18 @@
     $('meal-add-button').addEventListener('click', () => {
         if (!draft || $('meal-add-button').disabled) return;
         const meal = {
-            id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+            id: editingMealId || `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
             date: localDate(), title: draft.mealName, items: draft.items.map((item) => ({ ...item }))
         };
-        const entries = getMeals(); entries.push(meal);
+        const entries = getMeals().filter((entry) => entry.id !== meal.id); entries.push(meal);
         if (!safeSet(storageKey, JSON.stringify(entries))) return showStatus('This browser’s storage is full. Delete older FitCalc data before saving this meal.', 'error');
+        editingMealId = null;
         dataChanged();
         renderDailyLog();
         clearDraft('Added to today on this device. The photo was not saved.');
     });
 
-    $('meal-clear-draft').addEventListener('click', () => clearDraft());
+    $('meal-clear-draft').addEventListener('click', () => { editingMealId = null; clearDraft(); });
     window.addEventListener('fitcalc:targets-updated', renderDailyLog);
     // A local wipe also cancels a pending Undo, so a removed meal cannot come back.
     window.addEventListener('fitcalc:local-data-cleared', () => { undoState = null; clearTimeout(undoTimer); renderDailyLog(); });

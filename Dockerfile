@@ -4,10 +4,11 @@ WORKDIR /app
 
 # No dependencies to install; copy the app as it runs.
 COPY package.json ./
-COPY server.mjs index.html style.css meal-scan.css script.js meal-scan.js account.js theme-boot.js manifest.json ./
+COPY server.mjs index.html style.css meal-scan.css script.js meal-scan.js account.js theme-boot.js manifest.json robots.txt sitemap.xml ./
 COPY src ./src
 COPY data ./data
 COPY fonts ./fonts
+COPY scripts ./scripts
 
 # SQLite file lives here so it can be mounted as a volume.
 RUN mkdir -p /app/var && chown -R node:node /app/var
@@ -22,6 +23,6 @@ VOLUME ["/app/var"]
 EXPOSE 4173
 
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
-    CMD node -e "fetch('http://127.0.0.1:4173/api/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+    CMD node -e "fetch('http://127.0.0.1:4173/api/ready').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
 
 CMD ["node", "--disable-warning=ExperimentalWarning", "server.mjs"]
