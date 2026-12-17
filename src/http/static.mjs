@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { gzipSync } from 'node:zlib';
@@ -19,13 +20,24 @@ function sendNotFound(response) {
     response.end(JSON.stringify({ error: 'Not found.' }));
 }
 
-function serveAsset(response, fileName, body, method, acceptsGzip) {
+function serveAsset(request, response, fileName, body) {
+    const method = request.method;
+    const acceptsGzip = String(request.headers['accept-encoding'] || '').includes('gzip');
     const type = extname(fileName);
+    const etag = `"${createHash('sha1').update(body).digest('base64url')}"`;
     const headers = {
         'content-type': contentTypes[type],
         'x-content-type-options': 'nosniff',
+        etag,
         'cache-control': fileName.endsWith('.html') ? 'no-cache' : type === '.woff2' ? 'public, max-age=31536000, immutable' : 'public, max-age=300'
     };
+    // Revalidate cheaply so a deploy is picked up without re-downloading an unchanged file.
+    const ifNoneMatch = String(request.headers['if-none-match'] || '').split(',').map((value) => value.trim());
+    if (ifNoneMatch.includes(etag)) {
+        response.writeHead(304, headers);
+        response.end();
+        return;
+    }
     let payload = body;
     if (compressible.has(type) && method !== 'HEAD' && acceptsGzip) {
         payload = gzipSync(body);
@@ -37,7 +49,6 @@ function serveAsset(response, fileName, body, method, acceptsGzip) {
 }
 
 export async function serveStatic({ request, response, root, pathname }) {
-    const method = request.method;
     let requested;
     try {
         requested = pathname === '/' ? 'index.html' : decodeURIComponent(pathname.slice(1));
@@ -52,8 +63,7 @@ export async function serveStatic({ request, response, root, pathname }) {
     }
     try {
         const body = await readFile(join(root, fileName));
-        const acceptsGzip = String(request.headers['accept-encoding'] || '').includes('gzip');
-        serveAsset(response, fileName, body, method, acceptsGzip);
+        serveAsset(request, response, fileName, body);
     } catch {
         sendNotFound(response);
     }

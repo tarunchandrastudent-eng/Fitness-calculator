@@ -10,9 +10,11 @@ const PASSWORD_MIN = 10;
 const PASSWORD_MAX = 200;
 const SALT_BYTES = 16;
 const KEY_BYTES = 64;
-const SCRYPT_N = 16384;
+const SCRYPT_N = 32768;
 const SCRYPT_R = 8;
 const SCRYPT_P = 1;
+const MIN_SCRYPT_N = 16384;
+const MAX_SCRYPT_N = 131072;
 const MS_PER_DAY = 86400000;
 const DUMMY_PASSWORD = 'fitcalc-dummy-password-for-timing';
 
@@ -31,28 +33,50 @@ export function validatePassword(password) {
     return password;
 }
 
+// OpenSSL's default 32 MiB maxmem cap rejects N=32768, so size the limit from N.
+function scryptOptions(N) {
+    return { N, r: SCRYPT_R, p: SCRYPT_P, maxmem: 128 * SCRYPT_R * (N + SCRYPT_P + 2) + 1024 };
+}
+
+// Returns null for anything a request could not have produced, so hashing never follows attacker-chosen parameters.
+function parseStoredHash(stored) {
+    if (typeof stored !== 'string') return null;
+    const parts = stored.split('$');
+    if (parts.length !== 6 || parts[0] !== 'scrypt') return null;
+    const N = Number(parts[1]);
+    const r = Number(parts[2]);
+    const p = Number(parts[3]);
+    if (!Number.isInteger(N) || N < MIN_SCRYPT_N || N > MAX_SCRYPT_N || (N & (N - 1)) !== 0) return null;
+    if (r !== SCRYPT_R || p !== SCRYPT_P) return null;
+    const salt = Buffer.from(parts[4], 'base64');
+    const key = Buffer.from(parts[5], 'base64');
+    if (salt.length !== SALT_BYTES || key.length !== KEY_BYTES) return null;
+    return { N, salt, key };
+}
+
 export async function hashPassword(password) {
     const salt = randomBytes(SALT_BYTES);
-    const key = await scrypt(password, salt, KEY_BYTES, { N: SCRYPT_N, r: SCRYPT_R, p: SCRYPT_P });
+    const key = await scrypt(password, salt, KEY_BYTES, scryptOptions(SCRYPT_N));
     return `scrypt$${SCRYPT_N}$${SCRYPT_R}$${SCRYPT_P}$${salt.toString('base64')}$${key.toString('base64')}`;
 }
 
 export async function verifyPassword(password, stored) {
-    if (typeof password !== 'string' || typeof stored !== 'string') return false;
-    const parts = stored.split('$');
-    if (parts.length !== 6 || parts[0] !== 'scrypt') return false;
-    if (Number(parts[1]) !== SCRYPT_N || Number(parts[2]) !== SCRYPT_R || Number(parts[3]) !== SCRYPT_P) return false;
-    let salt;
-    let expected;
+    if (typeof password !== 'string') return false;
+    const parsed = parseStoredHash(stored);
+    if (!parsed) return false;
+    let key;
     try {
-        salt = Buffer.from(parts[4], 'base64');
-        expected = Buffer.from(parts[5], 'base64');
+        key = await scrypt(password, parsed.salt, KEY_BYTES, scryptOptions(parsed.N));
     } catch {
         return false;
     }
-    if (salt.length !== SALT_BYTES || expected.length !== KEY_BYTES) return false;
-    const key = await scrypt(password, salt, KEY_BYTES, { N: SCRYPT_N, r: SCRYPT_R, p: SCRYPT_P });
-    return timingSafeEqual(key, expected);
+    return timingSafeEqual(key, parsed.key);
+}
+
+// Verification accepts older work factors, so only N has to match the current cost.
+function usesOldParameters(stored) {
+    const parsed = parseStoredHash(stored);
+    return parsed !== null && parsed.N !== SCRYPT_N;
 }
 
 function tokenHashOf(token) {
@@ -71,6 +95,8 @@ export function createAuth({ db, config, now = Date.now }) {
     function newSession(userId) {
         const token = randomBytes(32).toString('base64url');
         const createdAt = now();
+        // Sign-in is rare, so clear dead sessions here instead of running a timer.
+        db.sessions.deleteExpired(createdAt);
         db.sessions.create({ tokenHash: tokenHashOf(token), userId, createdAt, expiresAt: createdAt + sessionMs });
         return token;
     }
@@ -121,6 +147,13 @@ export function createAuth({ db, config, now = Date.now }) {
         }
         const ok = await verifyPassword(typeof password === 'string' ? password : '', user.passwordHash);
         if (!ok) throw httpError(401, 'Email or password is incorrect.');
+        if (usesOldParameters(user.passwordHash)) {
+            try {
+                db.users.updatePassword(user.id, await hashPassword(password));
+            } catch {
+                // Online upgrade only: a failed rewrite must not fail the login.
+            }
+        }
         return { user: { email: user.email, createdAt: user.createdAt }, token: newSession(user.id) };
     }
 

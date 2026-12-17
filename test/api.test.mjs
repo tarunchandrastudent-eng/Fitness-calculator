@@ -24,7 +24,7 @@ const openApps = new Set();
 let emailSeq = 0;
 const nextEmail = (prefix) => `${prefix}${++emailSeq}@example.com`;
 
-async function startApp(env = {}) {
+async function startApp(env = {}, now = undefined) {
     const config = loadConfig({
         DB_PATH: ':memory:',
         MAX_DAILY_SCANS: '100',
@@ -33,7 +33,7 @@ async function startApp(env = {}) {
         ...env
     }, projectRoot);
     const db = openDatabase(config.dbPath);
-    const handler = createApp({ config, db, providers: fakeProviders, log: { info() {}, error() {} } });
+    const handler = createApp({ config, db, providers: fakeProviders, now, log: { info() {}, error() {} } });
     const server = createServer(handler);
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
     const base = `http://127.0.0.1:${server.address().port}`;
@@ -117,8 +117,8 @@ async function closeApp(app) {
     app.db.close();
 }
 
-async function withApp(t, env = {}) {
-    const app = await startApp(env);
+async function withApp(t, env = {}, now = undefined) {
+    const app = await startApp(env, now);
     t.after(() => closeApp(app));
     return app;
 }
@@ -593,4 +593,212 @@ test('unknown API routes return 404 JSON and unsupported methods return 405 JSON
     const put = await app.request('/', { method: 'PUT', body: {} });
     assert.equal(put.status, 405);
     assert.equal(typeof put.json.error, 'string');
+});
+
+test('GET / sends strict security headers and a fresh request id per response', async (t) => {
+    const app = await withApp(t);
+
+    const first = await app.request('/');
+    assert.equal(first.status, 200);
+
+    const csp = first.headers.get('content-security-policy') || '';
+    for (const directive of ["script-src 'self'", "frame-ancestors 'none'", "object-src 'none'", "base-uri 'none'"]) {
+        assert.ok(csp.includes(directive), `CSP missing ${directive}: ${csp}`);
+    }
+    assert.ok(!csp.includes("'unsafe-eval'"), `CSP allows unsafe-eval: ${csp}`);
+    assert.ok(!csp.includes("'unsafe-inline'"), `CSP allows unsafe-inline: ${csp}`);
+
+    assert.equal(first.headers.get('x-frame-options'), 'DENY');
+    assert.equal(first.headers.get('cross-origin-resource-policy'), 'same-origin');
+
+    const firstId = first.headers.get('x-request-id');
+    assert.ok(firstId, 'expected a non-empty x-request-id');
+
+    const second = await app.request('/');
+    const secondId = second.headers.get('x-request-id');
+    assert.ok(secondId, 'expected a non-empty x-request-id');
+    assert.notEqual(secondId, firstId, 'request ids must not repeat between requests');
+});
+
+test('session cookie is HttpOnly, SameSite=Lax, Path=/ and only Secure behind TLS', async (t) => {
+    const app = await withApp(t);
+    const plain = await register(app, nextEmail('cookie-plain'));
+    assert.equal(plain.status, 201);
+
+    const plainCookie = plain.headers.get('set-cookie') || '';
+    assert.match(plainCookie, /HttpOnly/);
+    assert.match(plainCookie, /SameSite=Lax/);
+    assert.match(plainCookie, /Path=\//);
+    assert.ok(!/;\s*Secure/i.test(plainCookie), `cookie must not be Secure without TLS: ${plainCookie}`);
+
+    const secureApp = await withApp(t, { TLS_TERMINATED: 'true' });
+    const secure = await register(secureApp, nextEmail('cookie-secure'));
+    assert.equal(secure.status, 201);
+    assert.match(secure.headers.get('set-cookie') || '', /;\s*Secure/i);
+});
+
+test('static assets send an ETag and honour If-None-Match with an empty 304', async (t) => {
+    const app = await withApp(t);
+
+    const first = await app.request('/');
+    assert.equal(first.status, 200);
+    const etag = first.headers.get('etag');
+    assert.ok(etag, 'expected an etag on /');
+
+    const revalidated = await app.request('/', { headers: { 'if-none-match': etag } });
+    assert.equal(revalidated.status, 304);
+    assert.equal(revalidated.text, '');
+
+    const css = await app.request('/style.css');
+    assert.equal(css.status, 200);
+    assert.ok(css.headers.get('etag'), 'expected an etag on /style.css');
+});
+
+test('sessions expire once the injected clock passes SESSION_DAYS', async (t) => {
+    let clock = 1_700_000_000_000;
+    const app = await withApp(t, {}, () => clock);
+    const email = nextEmail('expiry');
+    assert.equal((await register(app, email)).status, 201);
+    const cookie = app.jar();
+    assert.ok(cookie, 'expected a session cookie after register');
+
+    const before = await app.request('/api/auth/me', { cookie });
+    assert.equal(before.status, 200);
+    assert.equal(before.json.user.email, email);
+
+    clock += (app.config.sessionDays + 1) * 86_400_000;
+
+    const after = await app.request('/api/auth/me', { cookie });
+    assert.equal(after.status, 200);
+    assert.equal(after.json.user, null);
+
+    // The expired row is dropped, so a repeat call stays signed out (no resurrection).
+    const again = await app.request('/api/auth/me', { cookie });
+    assert.equal(again.status, 200);
+    assert.equal(again.json.user, null);
+});
+
+test('login is throttled per email and then rejects even the correct password', async (t) => {
+    const app = await withApp(t);
+    const email = nextEmail('throttle');
+    assert.equal((await register(app, email)).status, 201);
+
+    for (let i = 0; i < 5; i += 1) {
+        const wrong = await app.request('/api/auth/login', {
+            method: 'POST',
+            cookie: '',
+            body: { email, password: 'nottheright1' }
+        });
+        assert.equal(wrong.status, 401, `attempt ${i + 1} should be 401`);
+    }
+
+    const blocked = await app.request('/api/auth/login', {
+        method: 'POST',
+        cookie: '',
+        body: { email, password: PASSWORD }
+    });
+    assert.equal(blocked.status, 429);
+    assert.ok(Number(blocked.headers.get('retry-after')) > 0, 'expected a retry-after header');
+    assert.equal(blocked.json.code, 'RATE_LIMITED');
+});
+
+test('one user cannot read or destroy another user\'s rows', async (t) => {
+    const app = await withApp(t);
+
+    const emailA = nextEmail('iso-a');
+    assert.equal((await register(app, emailA)).status, 201);
+    const cookieA = app.jar();
+    assert.ok(cookieA, 'expected A\'s session cookie');
+
+    const synced = await app.request('/api/sync', {
+        method: 'POST',
+        cookie: cookieA,
+        body: { since: 0, changes: { weighIns: [{ date: '2026-12-05', kg: 72, updatedAt: 1000, deleted: false }] } }
+    });
+    assert.equal(synced.status, 200);
+
+    const emailB = nextEmail('iso-b');
+    assert.equal((await register(app, emailB)).status, 201);
+    const cookieB = app.jar();
+    assert.ok(cookieB, 'expected B\'s session cookie');
+
+    const exportB = await app.request('/api/account/export', { cookie: cookieB });
+    assert.equal(exportB.status, 200);
+    assert.equal(exportB.json.account.email, emailB);
+    assert.deepEqual(exportB.json.weighIns, []);
+    assert.deepEqual(exportB.json.meals, []);
+
+    // B's wrong password neither deletes B nor touches A.
+    const wrongDelete = await app.request('/api/auth/account/delete', {
+        method: 'POST',
+        cookie: cookieB,
+        body: { password: 'nottheright1' }
+    });
+    assert.equal(wrongDelete.status, 401);
+
+    const exportA = await app.request('/api/account/export', { cookie: cookieA });
+    assert.equal(exportA.status, 200);
+    assert.equal(exportA.json.account.email, emailA);
+    assert.equal(exportA.json.weighIns.length, 1);
+    assert.equal(exportA.json.weighIns[0].kg, 72);
+
+    // Unauthenticated /api/sync is covered by the existing "sync requires a session" test,
+    // and unauthenticated /api/account/export by the existing export test; no duplicates here.
+});
+
+test('oversized sync and meal-scan bodies are rejected with 413 JSON', async (t) => {
+    const app = await withApp(t);
+    assert.equal((await register(app, nextEmail('limits'))).status, 201);
+
+    const bigSync = await app.request('/api/sync', {
+        method: 'POST',
+        body: { since: 0, changes: {}, padding: 'x'.repeat(270 * 1024) }
+    });
+    assert.equal(bigSync.status, 413);
+    assert.equal(typeof bigSync.json?.error, 'string');
+
+    const bigScan = await app.request('/api/meal-scan', {
+        method: 'POST',
+        body: { image: 'x'.repeat(3 * 1024 * 1024 + 1024) }
+    });
+    assert.equal(bigScan.status, 413);
+    assert.equal(typeof bigScan.json?.error, 'string');
+});
+
+test('input validation rejects short passwords, bad emails, long queries and malformed sync bodies', async (t) => {
+    const app = await withApp(t);
+
+    const shortPassword = await register(app, nextEmail('short'), '123456789');
+    assert.equal(shortPassword.status, 400);
+    assert.equal(typeof shortPassword.json.error, 'string');
+
+    const badEmail = await register(app, 'not-an-email');
+    assert.equal(badEmail.status, 400);
+
+    const longQuery = await app.request(`/api/food-search?q=${'a'.repeat(61)}`);
+    assert.equal(longQuery.status, 400);
+
+    assert.equal((await register(app, nextEmail('validation-sync'))).status, 201);
+    const emptyChanges = await app.request('/api/sync', {
+        method: 'POST',
+        body: { since: 0, changes: [] }
+    });
+    assert.equal(emptyChanges.status, 400);
+
+    // readJson rejects any non-object body, so neither an array nor null reaches a handler.
+    const lookup = await app.request('/api/product-lookup', { method: 'POST', body: [] });
+    assert.ok(lookup.status >= 400 && lookup.status < 500, `expected a 4xx, got ${lookup.status}`);
+    assert.ok(lookup.json && typeof lookup.json === 'object', 'expected a JSON error body');
+
+    const nullBody = await app.request('/api/product-lookup', { method: 'POST', body: null });
+    assert.equal(nullBody.status, 400);
+});
+
+test('cross-origin GET is served without any CORS grant', async (t) => {
+    const app = await withApp(t);
+
+    const res = await app.request('/api/health', { headers: { origin: 'http://evil.example' } });
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('access-control-allow-origin'), null);
+    assert.equal(res.headers.get('access-control-allow-credentials'), null);
 });

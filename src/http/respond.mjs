@@ -6,7 +6,7 @@ export function applySecurityHeaders(response, config) {
     response.setHeader('content-security-policy', [
         "default-src 'self'",
         "script-src 'self'",
-        "style-src 'self' 'unsafe-inline'",
+        "style-src 'self'",
         "img-src 'self' data: blob:",
         "font-src 'self'",
         "connect-src 'self'",
@@ -17,9 +17,11 @@ export function applySecurityHeaders(response, config) {
         "frame-ancestors 'none'"
     ].join('; '));
     response.setHeader('x-content-type-options', 'nosniff');
+    response.setHeader('x-frame-options', 'DENY');
     response.setHeader('referrer-policy', 'strict-origin-when-cross-origin');
     response.setHeader('permissions-policy', 'camera=(self), microphone=(), geolocation=()');
     response.setHeader('cross-origin-opener-policy', 'same-origin');
+    response.setHeader('cross-origin-resource-policy', 'same-origin');
     if (config.tlsTerminated) response.setHeader('strict-transport-security', 'max-age=31536000; includeSubDomains');
 }
 
@@ -46,11 +48,17 @@ export async function readJson(request, limit = 64 * 1024) {
         if (size > limit) throw Object.assign(new Error('Request is too large.'), { status: 413 });
         chunks.push(chunk);
     }
+    let parsed;
     try {
-        return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+        parsed = JSON.parse(Buffer.concat(chunks).toString('utf8'));
     } catch {
         throw Object.assign(new Error('Send a valid JSON request.'), { status: 400 });
     }
+    // Every endpoint expects an object; this keeps `body.field` from throwing a 500.
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw Object.assign(new Error('Send a JSON object.'), { status: 400 });
+    }
+    return parsed;
 }
 
 export function parseCookies(request) {
@@ -58,7 +66,12 @@ export function parseCookies(request) {
     for (const part of String(request.headers.cookie || '').split(';')) {
         const index = part.indexOf('=');
         if (index < 1) continue;
-        cookies[part.slice(0, index).trim()] = decodeURIComponent(part.slice(index + 1).trim());
+        // A malformed percent-escape must not turn into a 500.
+        try {
+            cookies[part.slice(0, index).trim()] = decodeURIComponent(part.slice(index + 1).trim());
+        } catch {
+            continue;
+        }
     }
     return cookies;
 }
@@ -75,8 +88,10 @@ export function setSessionCookie(response, token, config) {
     response.setHeader('set-cookie', parts.join('; '));
 }
 
-export function clearSessionCookie(response) {
-    response.setHeader('set-cookie', `${cookieName}=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0`);
+export function clearSessionCookie(response, config = {}) {
+    const parts = [`${cookieName}=`, 'HttpOnly', 'Path=/', 'SameSite=Lax', 'Max-Age=0'];
+    if (config.tlsTerminated) parts.push('Secure');
+    response.setHeader('set-cookie', parts.join('; '));
 }
 
 export function clientIp(request, config) {

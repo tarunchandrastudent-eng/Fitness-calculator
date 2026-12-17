@@ -37,6 +37,13 @@ export function loadConfig(env = process.env, root = process.cwd()) {
         .split(',')
         .map((origin) => origin.trim())
         .filter(Boolean);
+    // A wildcard would silently reject every browser request, so fail at startup instead.
+    if (!allowedOrigins.length) throw new Error('ALLOWED_ORIGINS must list at least one origin.');
+    for (const origin of allowedOrigins) {
+        if (origin === '*' || !/^https?:\/\/[A-Za-z0-9.-]+(?::\d{1,5})?$/.test(origin)) {
+            throw new Error(`ALLOWED_ORIGINS entry "${origin}" must look like https://example.com (no path, no wildcard).`);
+        }
+    }
     const model = String(env.GEMINI_MODEL || 'gemini-3.8-flash').replace(/[^A-Za-z0-9._-]/g, '') || 'gemini-3.8-flash';
     return Object.freeze({
         root: projectRoot,
