@@ -8,7 +8,7 @@
     <meta name="author" content="FitCalc">
 
     <meta property="og:title" content="BMI & Calorie Calculator | FitCalc">
-    <meta property="og:description" content="Adult BMI, maintenance calories and protein targets, plus a free meal-photo scan you can correct. No account, no ads.">
+    <meta property="og:description" content="Adult BMI, daily calorie burn and protein targets, plus a free meal-photo scan you can correct. No account, no ads.">
     <meta property="og:type" content="website">
     <meta property="og:locale" content="en_IN">
 
@@ -34,7 +34,7 @@
                 <nav class="masthead-nav" aria-label="Primary">
                     <a href="#calculator">Details</a>
                     <a href="#results-section" id="nav-numbers" class="hidden">Numbers</a>
-                    <a href="#meal-scan">Plate</a>
+                    <a href="#meal-scan">Meal</a>
                     <a href="#trend">Trend</a>
                     <button class="theme-toggle" id="theme-toggle" type="button" aria-pressed="false" title="Switch theme"><span class="theme-toggle-label" aria-hidden="true"></span></button>
                 </nav>
@@ -42,19 +42,20 @@
             <div class="hero">
                 <div class="hero-main">
                     <p class="issue-line"><span>Free</span> No account · Adults 18+</p>
-                    <h1>What you burn.<br><em>What you need.</em></h1>
-                </div>
-                <div class="hero-side">
-                    <p class="hero-deck">An adult BMI and calorie calculator with a free meal-photo scan. Estimates recognise Indian dishes, and you check every match before it is logged. Your details and logs stay in this browser; only a photo you choose is sent for analysis.</p>
+                    <h1>Your daily calories and protein, <em>worked out.</em></h1>
+                    <p class="hero-deck">Enter your age, height, weight and goal to get your daily calorie target, protein, carbs and fat grams, and BMI — with the method shown. You can also photograph a meal to log it; every match is yours to check before it is saved.</p>
                     <p class="resume-note hidden" id="resume-note"></p>
                     <a class="hero-cta" href="#calculator">Calculate my targets</a>
-                    <ol class="contents" aria-label="What this page covers">
-                        <li><a href="#calculator"><span class="contents-number">01</span><div><strong>Your details</strong><small>Height, weight, activity, goal</small></div></a></li>
-                        <li><a href="#results-section"><span class="contents-number">02</span><div><strong>Your numbers</strong><small>BMI, maintenance, target, macros</small></div></a></li>
-                        <li><a href="#meal-scan"><span class="contents-number">03</span><div><strong>The plate</strong><small>Photo estimate, corrected by you</small></div></a></li>
-                        <li><a href="#trend"><span class="contents-number">04</span><div><strong>Your trend</strong><small>Weigh-ins and a personal estimate</small></div></a></li>
+                    <p class="privacy-note">Estimates for adults 18+. Not medical advice. Your details stay in this browser; only a meal photo you choose is sent for analysis.</p>
+                </div>
+                <div class="hero-side">
+                    <p class="contents-title" id="contents-title">What this page covers</p>
+                    <ol class="contents" aria-labelledby="contents-title">
+                        <li><a href="#calculator"><span class="contents-number">01</span><div><strong>Your details</strong><small>Six quick fields, units switchable</small></div></a></li>
+                        <li><a href="#results-section"><span class="contents-number">02</span><div><strong>Your numbers</strong><small>BMI, daily calories, protein, carbs and fat</small></div></a></li>
+                        <li><a href="#meal-scan"><span class="contents-number">03</span><div><strong>Meal scan</strong><small>Photo estimate you check and correct</small></div></a></li>
+                        <li><a href="#trend"><span class="contents-number">04</span><div><strong>Weight trend</strong><small>Weigh-ins and a check on the estimate</small></div></a></li>
                     </ol>
-                    <p class="privacy-note">Estimates for adults 18+. Not medical advice.</p>
                 </div>
             </div>
         </header>
@@ -65,13 +66,13 @@
                     <p class="section-number" aria-hidden="true">01</p>
                     <div class="section-heading">
                         <h2 id="calculator-title">Your details</h2>
-                        <p class="section-description">Six answers are enough for an estimate. Change units at any time; the precision fields are optional.</p>
+                        <p class="section-description">Fill in six fields to get your numbers. Switch units at any time; the optional fields add detail if you know them.</p>
                     </div>
                     <div class="unit-toggle-wrapper">
                         <span class="unit-toggle-label" id="unit-label">Units</span>
                         <div class="unit-toggle" id="unit-toggle" role="radiogroup" aria-labelledby="unit-label">
-                            <button type="button" class="unit-btn active" id="btn-metric" data-unit="metric" role="radio" aria-checked="true" tabindex="0">Metric</button>
-                            <button type="button" class="unit-btn" id="btn-imperial" data-unit="imperial" role="radio" aria-checked="false" tabindex="-1">Imperial</button>
+                            <button type="button" class="unit-btn active" id="btn-metric" data-unit="metric" role="radio" aria-checked="true" tabindex="0">Metric (kg, cm)</button>
+                            <button type="button" class="unit-btn" id="btn-imperial" data-unit="imperial" role="radio" aria-checked="false" tabindex="-1">Imperial (lb, ft)</button>
                         </div>
                     </div>
                 </div>
@@ -90,12 +91,13 @@
                     </div>
 
                     <div class="input-group">
-                        <label for="gender">Sex used by formula <span class="required" aria-hidden="true">*</span></label>
-                        <select id="gender" name="gender" required aria-describedby="gender-error">
+                        <label for="gender">Sex <span class="required" aria-hidden="true">*</span></label>
+                        <select id="gender" name="gender" required aria-describedby="gender-hint gender-error">
                             <option value="" disabled selected>Select an option</option>
                             <option value="male">Male</option>
                             <option value="female">Female</option>
                         </select>
+                        <span class="input-hint" id="gender-hint">Used only by the calorie formula.</span>
                         <div class="field-error" id="gender-error">Choose the sex used by the formula.</div>
                     </div>
 
@@ -139,8 +141,8 @@
                         <label for="activity">Activity level <span class="required" aria-hidden="true">*</span></label>
                         <select id="activity" name="activity" required aria-describedby="activity-hint activity-error">
                             <option value="" disabled selected>Select activity level</option>
-                            <option value="1.2">Sedentary — desk job, little or no exercise</option>
-                            <option value="1.375">Light — desk job with 1–3 workouts a week</option>
+                            <option value="1.2">Mostly sitting — desk job, little or no exercise</option>
+                            <option value="1.375">Light — desk job plus 1–3 workouts a week</option>
                             <option value="1.55">Moderate — 3–5 workouts a week</option>
                             <option value="1.725">Active — 6–7 workouts a week</option>
                             <option value="1.9">Very active — physical job or hard training most days</option>
@@ -153,45 +155,45 @@
                         <label for="goal">Your goal <span class="required" aria-hidden="true">*</span></label>
                         <select id="goal" name="goal" required aria-describedby="goal-error">
                             <option value="" disabled selected>Select your goal</option>
-                            <option value="fat-loss">Fat loss — a sustainable deficit</option>
-                            <option value="maintenance">Maintenance — stay around the same weight</option>
-                            <option value="muscle-gain">Muscle gain — a small surplus</option>
+                            <option value="fat-loss">Lose weight — eat fewer calories</option>
+                            <option value="maintenance">Stay at the same weight</option>
+                            <option value="muscle-gain">Gain muscle — eat more calories</option>
                         </select>
                         <div class="field-error" id="goal-error">Choose your goal.</div>
                     </div>
 
                     <div class="input-group hidden" id="adjustment-group">
-                        <label for="adjustment">Goal pace</label>
+                        <label for="adjustment">How big a change</label>
                         <select id="adjustment" name="adjustment" aria-describedby="adjustment-hint">
-                            <option value="250">Gentle · 250 kcal/day</option>
-                            <option value="500" selected>Standard · 500 kcal/day</option>
+                            <option value="250">Gentle — 250 fewer calories a day</option>
+                            <option value="500" selected>Standard — 500 fewer calories a day</option>
                         </select>
-                        <span class="input-hint" id="adjustment-hint">Applied as a deficit or surplus to maintenance. Weekly change varies by body size.</span>
+                        <span class="input-hint" id="adjustment-hint">Taken off your daily burn for weight loss, or added for muscle gain. A 500-calorie gap is roughly 0.5 kg (1 lb) a week for many people; yours may differ.</span>
                     </div>
 
                     <details class="precision-details" id="precision-details">
-                        <summary>Optional precision — body fat, waist, macro split</summary>
+                        <summary>Optional: body fat, waist, protein and carb split</summary>
                         <div class="precision-grid">
                             <div class="input-group" id="body-fat-group">
                                 <label for="body-fat">Body fat % <span class="optional">Optional</span></label>
                                 <input type="number" id="body-fat" name="body-fat" min="3" max="70" step="0.1" placeholder="e.g. 22" aria-describedby="body-fat-hint body-fat-error">
-                                <span class="input-hint" id="body-fat-hint">Used only for an optional Katch–McArdle BMR estimate.</span>
+                                <span class="input-hint" id="body-fat-hint">If you know it, the resting-calorie formula uses body fat too.</span>
                                 <div class="field-error" id="body-fat-error">Body fat must be between 3 and 70, or left blank.</div>
                             </div>
 
                             <div class="input-group" id="waist-group">
                                 <label for="waist">Waist measurement <span class="optional">Optional</span></label>
                                 <div class="input-with-unit"><input type="number" id="waist" name="waist" min="40" max="200" step="0.1" placeholder="e.g. 85" aria-describedby="waist-hint waist-error"><span class="unit-text" id="waist-unit">cm</span></div>
-                                <span class="input-hint" id="waist-hint">Measure midway between the bottom of your ribs and the top of your hips. Used with height alongside BMI.</span>
+                                <span class="input-hint" id="waist-hint">Measure halfway between your bottom rib and the top of your hip. Shown alongside BMI.</span>
                                 <div class="field-error" id="waist-error">Enter a waist measurement between 40 and 200 cm (16 and 79 in), or leave it blank.</div>
                             </div>
 
                             <div class="input-group" id="macro-group">
-                                <label for="macro-style">Macro preference</label>
+                                <label for="macro-style">Share of daily calories</label>
                                 <select id="macro-style" name="macro-style">
-                                    <option value="balanced" selected>Balanced · 30% protein / 30% fat / 40% carbs</option>
-                                    <option value="higher-protein">Higher protein · 40% protein / 30% fat / 30% carbs</option>
-                                    <option value="lower-carb">Lower carb · 35% protein / 40% fat / 25% carbs</option>
+                                    <option value="balanced" selected>Even — 30% protein / 30% fat / 40% carbs</option>
+                                    <option value="higher-protein">Higher protein — 40% protein / 30% fat / 30% carbs</option>
+                                    <option value="lower-carb">Lower carb — 35% protein / 40% fat / 25% carbs</option>
                                 </select>
                             </div>
                         </div>
@@ -201,7 +203,7 @@
                         <button type="submit" class="calculate-btn" id="calculate-btn">
                             <span class="btn-label">Show my targets</span>
                         </button>
-                        <button type="button" class="reset-btn hidden" id="reset-btn">Clean the slate</button>
+                        <button type="button" class="reset-btn hidden" id="reset-btn">Clear form and results</button>
                     </div>
                 </form>
             </section>
@@ -213,8 +215,8 @@
                         <h2>Your numbers</h2>
                     </div>
                     <div class="results-actions">
-                        <button class="text-button" id="print-btn" type="button">Print</button>
-                        <button class="text-button" id="share-btn" type="button" disabled>Share</button>
+                        <button class="text-button" id="print-btn" type="button">Print summary</button>
+                        <button class="text-button" id="share-btn" type="button" disabled>Share summary</button>
                     </div>
                 </div>
 
@@ -223,7 +225,7 @@
 
                 <div class="results-ledger">
                     <div class="bmi-block">
-                        <p class="data-label">Body mass index</p>
+                        <p class="data-label">Body mass index (BMI)</p>
                         <div class="bmi-gauge">
                             <div class="gauge-wrapper">
                                 <svg class="gauge-svg" width="140" height="140" viewBox="0 0 140 140" aria-hidden="true">
@@ -237,35 +239,35 @@
                             </div>
                         </div>
                         <p class="result-label" id="bmi-category">--</p>
-                        <p class="bmi-detail" id="healthy-weight-range">Reference weight range: --</p>
-                        <p class="bmi-detail bmi-waist-detail" id="waist-ratio-result">Add a waist measurement for extra context.</p>
+                        <p class="bmi-detail" id="healthy-weight-range">Typical weight range: --</p>
+                        <p class="bmi-detail bmi-waist-detail" id="waist-ratio-result">Add a waist measurement in 01 Your details for extra context.</p>
                     </div>
 
                     <dl class="energy-ledger">
                         <div class="energy-row">
-                            <dt>Basal metabolic rate</dt>
+                            <dt>Calories at rest</dt>
                             <dd class="energy-value"><span id="bmr-value">--</span> <small>kcal/day</small></dd>
-                            <dd class="energy-note">Calories burned at rest</dd>
+                            <dd class="energy-note">What your body burns at complete rest (BMR)</dd>
                         </div>
                         <div class="energy-row">
-                            <dt>Daily energy use</dt>
+                            <dt>Calories you burn per day</dt>
                             <dd class="energy-value"><span id="tdee-value">--</span> <small>kcal/day</small></dd>
-                            <dd class="energy-note" id="tdee-description">Formula estimate of daily energy use</dd>
+                            <dd class="energy-note" id="tdee-description">Formula estimate from your details and activity</dd>
                         </div>
                         <div class="energy-row target-row">
-                            <dt>Target intake</dt>
+                            <dt>Daily calorie target</dt>
                             <dd class="energy-value"><span id="goal-calories-value">--</span> <small>kcal/day</small></dd>
                             <dd class="energy-note" id="goal-label">--</dd>
                         </div>
                     </dl>
                 </div>
 
-                <p class="safety-note" id="safety-note">These are screening estimates, not a diagnosis. BMI does not separate muscle from fat; WHO cut-offs are shown, and South Asian and other groups may use lower thresholds (NICE NG246). Not intended for pregnancy, under-18s, or anyone with a history of disordered eating — speak to a clinician before changing how you eat.</p>
+                <p class="safety-note" id="safety-note">These are rough screening estimates, not a diagnosis. BMI cannot tell muscle from fat. WHO ranges are shown; South Asian and some other groups may use lower thresholds (NICE NG246). Not intended for pregnancy, under-18s, or anyone with a history of disordered eating — talk to a doctor before changing how you eat.</p>
 
                 <section class="macros" aria-labelledby="macros-title">
                     <div class="subhead">
-                        <h3 id="macros-title">Macro targets</h3>
-                        <p>Based on the split you selected.</p>
+                        <h3 id="macros-title">Protein, carbs and fat</h3>
+                        <p>Grams per day. Percentages are the share of daily calories.</p>
                     </div>
                     <div class="macros-grid">
                         <div class="macro-item protein">
@@ -277,7 +279,7 @@
                             <div class="macro-progress">
                                 <div class="macro-progress-bar"><div class="macro-progress-fill" id="protein-fill" style="width: 0%"></div></div>
                             </div>
-                            <div class="macro-desc">Muscle repair</div>
+                            <div class="macro-desc">Repairs and builds muscle</div>
                         </div>
                         <div class="macro-item fat">
                             <div class="macro-top">
@@ -305,7 +307,7 @@
                 </section>
 
                 <section id="insights-section" class="insights hidden" aria-labelledby="insights-title">
-                    <div class="subhead"><h3 id="insights-title">Notes on this estimate</h3></div>
+                    <div class="subhead"><h3 id="insights-title">Good to know</h3></div>
                     <div class="insights-grid" id="insights-grid"></div>
                 </section>
             </div>
@@ -314,14 +316,14 @@
                 <div class="section-head">
                     <p class="section-number" aria-hidden="true">03</p>
                     <div class="section-heading">
-                        <h2 id="meal-scan-title">The plate</h2>
-                        <p class="section-description">Photograph a meal, check the foods and portions, then log what you actually ate. Free, no account.</p>
+                        <h2 id="meal-scan-title">Meal scan</h2>
+                        <p class="section-description">Photograph a meal, check the foods and portion sizes, then add it to today's log. Free, no account.</p>
                     </div>
                 </div>
 
-                <div id="meal-service-status" class="meal-service-status" role="status" aria-live="polite">Checking meal scan setup…</div>
+                <div id="meal-service-status" class="meal-service-status" role="status" aria-live="polite">Checking whether photo scanning is available…</div>
 
-                <p class="meal-privacy-note" id="meal-privacy">Before you upload: the photo and your note are sent to Google Gemini to identify foods, and the food names are matched against public nutrition databases. FitCalc does not save the photo. Google may use unpaid-tier API content to improve its services, so avoid photos with faces, documents, or anything you would not share.</p>
+                <p class="meal-privacy-note" id="meal-privacy">Before you upload: the photo and your note are sent to Google Gemini to identify foods, and the food names are matched against public nutrition databases. FitCalc does not save the photo. Google may review free-tier uploads to improve its services, so avoid photos with faces, documents, or anything you would not share.</p>
 
                 <form id="meal-scan-form" class="meal-scan-form">
                     <div class="meal-capture">
@@ -350,7 +352,7 @@
                         <textarea id="meal-notes" maxlength="280" rows="3" placeholder="For example: homemade dal with 1 tsp ghee; one medium roti."></textarea>
                         <p class="meal-help">Your note helps with hidden ingredients and portion size.</p>
                         <div class="meal-scan-actions">
-                            <button class="meal-scan-button" id="meal-scan-button" type="submit" disabled><span>Read this plate</span></button>
+                            <button class="meal-scan-button" id="meal-scan-button" type="submit" disabled><span>Scan this meal</span></button>
                             <button class="meal-text-button hidden" id="meal-cancel-button" type="button">Cancel scan</button>
                         </div>
                     </div>
@@ -361,14 +363,14 @@
                     <form id="meal-barcode-form" class="meal-barcode-form">
                         <label for="meal-barcode">Barcode number</label>
                         <input type="text" id="meal-barcode" inputmode="numeric" autocomplete="off" placeholder="8–14 digits">
-                        <button class="meal-secondary-button" type="submit">Find package</button>
+                        <button class="meal-secondary-button" type="submit">Look up barcode</button>
                     </form>
-                    <p class="meal-help">Uses the product’s published label when the item is listed. You can adjust grams before logging.</p>
+                    <p class="meal-help">Uses the package label if we can find it. You can adjust the amount before adding.</p>
                 </details>
 
                 <section id="meal-analysis" class="meal-analysis hidden" aria-labelledby="meal-analysis-title">
                     <div class="meal-analysis-heading">
-                        <h3 id="meal-analysis-title">Your detected meal</h3>
+                        <h3 id="meal-analysis-title">What the scan found</h3>
                         <span class="meal-confidence" id="meal-confidence"></span>
                     </div>
                     <p class="meal-ai-note" id="meal-ai-note"></p>
@@ -393,27 +395,27 @@
                     </details>
 
                     <div class="meal-totals-grid">
-                        <div class="meal-total-main"><span>Estimated energy</span><strong><span id="meal-total-calories">—</span><small> kcal</small></strong><p id="meal-calorie-range">Portion range appears here</p></div>
+                        <div class="meal-total-main"><span>Estimated calories</span><strong><span id="meal-total-calories">—</span><small> kcal</small></strong><p id="meal-calorie-range">Portion range appears here</p></div>
                         <div class="meal-total-macro"><span>Protein</span><strong><span id="meal-total-protein">—</span> g</strong></div>
                         <div class="meal-total-macro"><span>Carbs</span><strong><span id="meal-total-carbs">—</span> g</strong></div>
                         <div class="meal-total-macro"><span>Fat</span><strong><span id="meal-total-fat">—</span> g</strong></div>
                     </div>
 
                     <div class="meal-micros">
-                        <div class="meal-micros-heading"><h4>More from this meal</h4><span>— means no source value</span></div>
+                        <div class="meal-micros-heading"><h4>Other nutrients in this meal</h4><span>— means the food data doesn’t list it</span></div>
                         <div class="meal-micro-grid" id="meal-micro-grid"></div>
                     </div>
 
                     <div class="meal-day-summary" id="meal-day-summary" aria-live="polite"></div>
                     <div class="meal-analysis-actions">
-                        <button type="button" class="meal-scan-button" id="meal-add-button">Add checked meal</button>
-                        <button type="button" class="meal-text-button" id="meal-clear-draft">Clear scan</button>
+                        <button type="button" class="meal-scan-button" id="meal-add-button">Add to today's log</button>
+                        <button type="button" class="meal-text-button" id="meal-clear-draft">Discard scan</button>
                     </div>
                     <p class="meal-source-note" id="meal-source-note">Check food matches and portions before you add this estimate.</p>
                 </section>
 
                 <section class="meal-daily-log" aria-labelledby="meal-log-title">
-                    <div class="meal-daily-heading"><h3 id="meal-log-title">Your food log</h3><span id="meal-log-count">No meals added</span></div>
+                    <div class="meal-daily-heading"><h3 id="meal-log-title">Your food log</h3><span id="meal-log-count">No meals logged</span></div>
                     <div id="meal-day-progress" class="meal-day-progress"></div>
                     <div id="meal-log-list" class="meal-log-list"></div>
                 </section>
@@ -423,8 +425,8 @@
                 <div class="section-head">
                     <p class="section-number" aria-hidden="true">04</p>
                     <div class="section-heading">
-                        <h2 id="trend-title">Your trend</h2>
-                        <p class="section-description">Weigh-ins stay on this device. Seven entries across 14 days unlock a personal maintenance estimate.</p>
+                        <h2 id="trend-title">Your weight trend</h2>
+                        <p class="section-description">Log your weight to see how it changes. Seven weigh-ins across 14 days unlock a personal daily calorie estimate. Everything stays in this browser.</p>
                     </div>
                 </div>
 
@@ -446,8 +448,8 @@
                     <div class="calibration-panel" aria-labelledby="calibration-title">
                         <div class="calibration-heading">
                             <div>
-                                <h4 id="calibration-title">Tune the estimate with your real trend</h4>
-                                <p>Use a weight trend and your average intake to estimate your personal maintenance calories.</p>
+                                <h4 id="calibration-title">Check the estimate with your weigh-ins</h4>
+                                <p>If your weight stays about the same, the calories you eat are close to what you burn each day. Log 7+ weigh-ins over 14+ days, then enter your average daily calories.</p>
                             </div>
                         </div>
                         <div class="calibration-meter">
@@ -455,27 +457,27 @@
                             <p id="calibration-progress" class="calibration-status">0 of 7 weigh-ins · 0 of 14 days</p>
                         </div>
                         <form id="calibration-form" class="calibration-form">
-                            <label for="average-intake">Average daily intake during this period</label>
+                            <label for="average-intake">Average daily calories eaten</label>
                             <div class="calibration-controls">
                                 <div class="input-with-unit"><input type="number" id="average-intake" min="500" max="8000" step="10" placeholder="e.g. 2100" required aria-describedby="calibration-status"><span class="unit-text">kcal/day</span></div>
-                                <button type="submit" class="calibrate-btn">Estimate my maintenance</button>
+                                <button type="submit" class="calibrate-btn">Estimate my daily burn</button>
                             </div>
-                            <p class="meal-help">If you log meals above, use the average of those days. Otherwise enter your best estimate — the result is only as good as that number.</p>
+                            <p class="meal-help">Use your average over the same dates. If you logged meals here, use those days; otherwise a rough estimate is fine — the result is only as good as that number.</p>
                         </form>
                         <p id="calibration-status" class="calibration-status" aria-live="polite">Log weight on at least 7 different days across 14 or more days to unlock a trend estimate.</p>
                         <div id="calibration-output" class="calibration-output hidden" aria-live="polite">
                             <div>
-                                <span class="calibration-label">Trend-adjusted maintenance</span>
+                                <span class="calibration-label">Your trend-based daily estimate</span>
                                 <strong><span id="calibrated-tdee">--</span> <small>kcal/day</small></strong>
                                 <p id="calibration-note"></p>
                             </div>
-                            <button type="button" id="apply-calibration" class="text-button">Use this for my targets</button>
+                            <button type="button" id="apply-calibration" class="text-button">Use this for my calorie target</button>
                         </div>
                     </div>
 
                     <div class="history-actions">
-                        <button type="button" class="text-button" id="export-history">Export CSV</button>
-                        <button type="button" class="text-button" id="backup-history">Back up as JSON</button>
+                        <button type="button" class="text-button" id="export-history">Download CSV</button>
+                        <button type="button" class="text-button" id="backup-history">Save a backup file</button>
                         <button type="button" class="text-button" id="import-history">Restore backup</button>
                         <input type="file" id="import-history-file" accept="application/json,.json" class="visually-hidden" aria-label="Restore weight history from a backup file">
                         <button type="button" class="text-button danger-text" id="clear-history">Clear weight history</button>
@@ -501,7 +503,7 @@
                             <tr><td>Weight log and food log</td><td>This browser only</td><td>Until you clear it</td></tr>
                             <tr><td>Meal photo and note</td><td>Sent to Google Gemini for identification</td><td>Not stored by FitCalc</td></tr>
                             <tr><td>Barcode digits</td><td>Sent to Open Food Facts</td><td>Not stored by FitCalc</td></tr>
-                            <tr><td>Page load</td><td>Your network and hosting logs see the request</td><td>No cookies, no analytics, no ads</td></tr>
+                            <tr><td>Page load</td><td>Your internet provider and hosting logs see the request</td><td>No cookies, no analytics, no ads</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -513,7 +515,7 @@
             <p class="footer-legal">For adults 18+. Estimates are for general wellness, not diagnosis or medical advice. BMI is a screening measure and cannot distinguish muscle from fat. Consult a qualified healthcare professional before changing your diet, especially if pregnant or managing a health condition. <a href="https://github.com/tarunchandrastudent-eng/Fitness-calculator" target="_blank" rel="noreferrer">Source code and issues</a>.</p>
             <details class="source-notes" id="how">
                 <summary>How the numbers work</summary>
-                <p>BMI uses weight ÷ height². BMR uses Mifflin–St Jeor, or Katch–McArdle when body-fat percentage is entered; activity then estimates maintenance calories. A personal trend estimate uses at least 7 weigh-ins across 14+ days in the recent log and the average intake for those same dates. Estimates can be wrong by a few hundred calories a day; your trend is the better signal over time.</p>
+                <p>BMI is your weight divided by your height squared. Your resting calories come from the Mifflin–St Jeor formula (or Katch–McArdle if you entered body fat), multiplied by your activity level to estimate what you burn in a day. A personal trend estimate uses at least 7 weigh-ins across 14+ days in your log and the average calories you ate over the same dates. Any estimate can be off by a few hundred calories a day; your own trend is the better guide over time.</p>
                 <p>References: <a href="https://www.nhs.uk/health-assessment-tools/calculate-your-body-mass-index/" target="_blank" rel="noreferrer">NHS adult BMI tool (18+)</a> · <a href="https://www.cdc.gov/bmi/adult-calculator/" target="_blank" rel="noreferrer">CDC BMI screening guidance (20+)</a> · <a href="https://www.nice.org.uk/guidance/ng246/chapter/Identifying-and-assessing-overweight-obesity-and-central-adiposity" target="_blank" rel="noreferrer">NICE NG246 (lower thresholds for South Asian groups)</a> · <a href="https://www.niddk.nih.gov/health-information/weight-management/body-weight-planner" target="_blank" rel="noreferrer">NIDDK goal planner</a></p>
                 <p>Meal scans use Gemini to identify visible foods and estimate portions; calorie and nutrient totals are calculated from food database records, not generated by the model. Indian recipe values come from the <a href="https://getkatori.com/data" target="_blank" rel="noreferrer">Katori dataset (CC BY 4.0)</a> and include calories and macros only. USDA FoodData Central records can differ from a home recipe. Packaged barcode data comes from Open Food Facts and may be incomplete. <a href="https://fdc.nal.usda.gov/" target="_blank" rel="noreferrer">USDA FoodData Central</a> · <a href="https://openfoodfacts.github.io/documentation/" target="_blank" rel="noreferrer">Open Food Facts</a> · <a href="https://ai.google.dev/gemini-api/docs/image-understanding" target="_blank" rel="noreferrer">Gemini image understanding</a>.</p>
             </details>

@@ -3,7 +3,7 @@
 .meal-scan-form { margin: 0; }
 
 .meal-service-status {
-    margin: 0 0 24px;
+    margin: 0 0 16px;
     padding-left: 14px;
     border-left: 3px solid var(--rule-strong);
     color: var(--ink-soft);
@@ -16,16 +16,16 @@
 .meal-capture {
     display: grid;
     grid-template-columns: minmax(0, 1.1fr) minmax(240px, .9fr);
-    gap: clamp(24px, 4vw, 44px);
+    gap: clamp(20px, 3vw, 32px);
     align-items: stretch;
-    margin: 0 0 24px;
+    margin: 0 0 20px;
 }
-.meal-capture-actions { display: flex; flex-direction: column; gap: 12px; }
+.meal-capture-actions { display: flex; flex-direction: column; gap: 8px; }
 .meal-capture-preview {
     display: flex;
     flex-direction: column;
     gap: 6px;
-    padding-left: clamp(20px, 3vw, 32px);
+    padding-left: clamp(16px, 2vw, 24px);
     border-left: 1px solid var(--rule);
 }
 .meal-capture-preview strong { font-size: 15px; font-weight: 600; }
@@ -33,19 +33,19 @@
 .meal-upload {
     position: relative;
     display: flex;
-    min-height: 176px;
+    min-height: 132px;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 8px;
-    padding: 22px;
+    gap: 6px;
+    padding: 16px;
     border: 1px dashed var(--rule-strong);
     background: none;
     text-align: center;
     cursor: pointer;
     transition: border-color .15s ease, background-color .15s ease;
 }
-.meal-upload-secondary { min-height: 64px; flex-direction: row; gap: 12px; }
+.meal-upload-secondary { min-height: 56px; padding: 12px 16px; flex-direction: row; gap: 8px; }
 .meal-upload:hover, .meal-upload:focus-within { border-color: var(--accent); background: var(--paper-deep); }
 .meal-upload-mark { color: var(--accent); font-family: var(--font-display); font-size: 1.6rem; line-height: 1; }
 .meal-upload strong { font-size: 15px; font-weight: 600; }
@@ -69,10 +69,10 @@
 
 .meal-scan-button, .meal-secondary-button {
     display: inline-flex;
-    min-height: 46px;
+    min-height: 44px;
     align-items: center;
     justify-content: center;
-    padding: 0 20px;
+    padding: 0 16px;
     border: 1px solid var(--ink);
     background: var(--ink);
     color: var(--paper);
@@ -87,7 +87,7 @@
 .meal-scan-button:disabled { opacity: .4; cursor: not-allowed; }
 .meal-secondary-button { min-height: 44px; padding: 0 16px; }
 
-.meal-barcode-details { margin: 28px 0 0; padding: 14px 0 0; border-top: 1px solid var(--rule); }
+.meal-barcode-details { margin: 24px 0 0; padding: 12px 0 0; border-top: 1px solid var(--rule); }
 .meal-barcode-details summary { display: flex; align-items: center; min-height: 44px; color: var(--ink-soft); font-size: 13px; font-weight: 600; cursor: pointer; }
 .meal-barcode-form { display: flex; align-items: flex-end; gap: 20px; flex-wrap: wrap; margin: 14px 0 8px; }
 .meal-barcode-form label { flex-basis: 100%; }
@@ -104,8 +104,8 @@
 /* Analysis --------------------------------------------------------- */
 
 .meal-analysis {
-    margin-top: 32px;
-    padding-top: 28px;
+    margin-top: 24px;
+    padding-top: 16px;
     border-top: 1px solid var(--rule-strong);
     animation: reveal .25s ease both;
 }
@@ -118,12 +118,12 @@
 .meal-analysis-heading { margin-bottom: 6px; }
 .meal-analysis h3, .meal-daily-heading h3 { margin: 0; font-size: 1.6rem; line-height: 1.1; letter-spacing: -.02em; }
 .meal-confidence { color: var(--ink-faint); font-size: 12px; font-style: italic; }
-.meal-ai-note { margin: 0 0 18px; color: var(--ink-faint); font-size: 13px; line-height: 1.6; }
+.meal-ai-note { margin: 0 0 16px; color: var(--ink-faint); font-size: 13px; line-height: 1.6; }
 
 .meal-items { display: grid; }
 .meal-item-row {
     display: grid;
-    grid-template-columns: minmax(120px, 1fr) 92px minmax(150px, 1.2fr) auto 32px;
+    grid-template-columns: minmax(120px, 1fr) 92px minmax(150px, 1.2fr) auto 44px;
     align-items: end;
     gap: 12px 16px;
     padding: 14px 0;
@@ -163,8 +163,8 @@
 .meal-item-field input:focus, .meal-item-field select:focus { border-bottom-color: var(--accent); }
 .meal-item-field small { min-height: 12px; color: var(--ink-faint); font-size: 11px; line-height: 1.3; }
 .meal-remove-item {
-    width: 32px;
-    height: 34px;
+    width: 44px;
+    height: 44px;
     padding: 0;
     border: 0;
     background: none;
@@ -211,7 +211,7 @@
     letter-spacing: -.02em;
 }
 
-.meal-micros { margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--rule); }
+.meal-micros { margin-top: 24px; padding-top: 12px; border-top: 1px solid var(--rule); }
 .meal-micros-heading { align-items: baseline; margin-bottom: 8px; }
 .meal-micros-heading h4 { margin: 0; color: var(--ink-soft); font-size: 13px; font-weight: 600; }
 .meal-micros-heading > span { color: var(--ink-faint); font-size: 11px; }
@@ -227,11 +227,11 @@
 .meal-micro span { color: var(--ink-faint); font-size: 11px; }
 .meal-micro strong { margin-top: 2px; color: var(--ink-soft); font-size: 13px; font-weight: 500; }
 
-.meal-day-summary { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--rule); }
+.meal-day-summary { margin-top: 20px; padding-top: 12px; border-top: 1px solid var(--rule); }
 .meal-day-summary h4 { margin: 0 0 6px; font-size: 13px; font-weight: 600; }
 .meal-day-summary p { margin: 0; color: var(--ink-soft); font-size: 13px; line-height: 1.6; }
 
-.meal-manual { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--rule); }
+.meal-manual { margin-top: 20px; padding-top: 12px; border-top: 1px solid var(--rule); }
 .meal-manual > summary { display: flex; align-items: center; min-height: 44px; color: var(--ink-soft); font-size: 13px; font-weight: 600; cursor: pointer; }
 .meal-manual[open] > summary { margin-bottom: 16px; }
 .meal-manual-form { margin: 0; }
@@ -244,7 +244,7 @@
 .meal-manual-form .meal-help { margin: 0 0 12px; }
 .meal-manual-form .field-error.visible { margin-top: 10px; }
 
-.meal-analysis-actions { display: flex; align-items: center; gap: 24px; margin-top: 24px; }
+.meal-analysis-actions { display: flex; align-items: center; gap: 24px; margin-top: 20px; }
 .meal-analysis-actions .meal-scan-button { min-width: 240px; }
 .meal-text-button {
     display: inline-flex;
@@ -268,7 +268,7 @@
 
 /* Daily log -------------------------------------------------------- */
 
-.meal-daily-log { margin-top: 36px; padding-top: 24px; border-top: 1px solid var(--rule-strong); }
+.meal-daily-log { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--rule-strong); }
 .meal-daily-heading { margin-bottom: 10px; }
 .meal-daily-heading > span { color: var(--ink-faint); font-size: 12px; }
 .meal-day-progress { margin: 0 0 10px; color: var(--ink-soft); font-size: 12px; line-height: 1.6; }
@@ -325,15 +325,14 @@
 /* Responsive ------------------------------------------------------- */
 
 @media (max-width: 900px) {
-    .meal-capture { grid-template-columns: 1fr; gap: 20px; }
-    .meal-upload { min-height: 150px; }
-    .meal-capture-preview { padding-left: 0; padding-top: 16px; border-left: 0; border-top: 1px solid var(--rule); }
+    .meal-capture { grid-template-columns: 1fr; gap: 16px; }
+    .meal-capture-preview { padding-left: 0; padding-top: 12px; border-left: 0; border-top: 1px solid var(--rule); }
     .meal-micro-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .meal-manual-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 760px) {
-    .meal-item-row { grid-template-columns: minmax(0, 1fr) 90px 32px; }
+    .meal-item-row { grid-template-columns: minmax(0, 1fr) 90px 44px; }
     .meal-item-row .meal-item-candidate { grid-column: 1 / 3; grid-row: 2; }
     .meal-item-row > .meal-text-button { grid-column: 1 / 3; grid-row: 3; }
     .meal-item-row .meal-rematch { grid-row: 4; }
@@ -346,7 +345,7 @@
 
 @media (max-width: 560px) {
     .meal-micro-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .meal-item-row { grid-template-columns: minmax(0, 1fr) 72px 30px; gap: 10px; }
+    .meal-item-row { grid-template-columns: minmax(0, 1fr) 72px 44px; gap: 10px; }
     .meal-log-row { flex-wrap: wrap; gap: 4px 16px; }
     .meal-row-actions { width: 100%; gap: 18px; }
     .meal-day-heading { flex-direction: column; gap: 2px; }

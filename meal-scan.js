@@ -99,8 +99,8 @@
             scanReady = serverReady && health.geminiConfigured && health.nutritionConfigured;
             $('meal-scan-button').disabled = !scanReady;
             $('meal-barcode-form').querySelector('button').disabled = !serverReady;
-            if (scanReady) showStatus(`Ready · photo reading and barcode lookup are free. Nutrition values are estimates you can correct.`, 'ready');
-            else if (serverReady) showStatus('Photo reading is switched off on this server. Barcode lookup and your food log still work.', 'error');
+            if (scanReady) showStatus('Ready — scan a meal photo or look up a barcode. You check every result before it is logged.', 'ready');
+            else if (serverReady) showStatus('Photo scanning is turned off right now. Barcode lookup and your food log still work.', 'error');
             else throw new Error('not ready');
         } catch (_) {
             serverReady = false;
@@ -109,7 +109,7 @@
             $('meal-barcode-form').querySelector('button').disabled = true;
             $('meal-photo-camera').disabled = true;
             $('meal-photo').disabled = true;
-            showStatus('Could not reach the meal service. Check your connection and reload — barcode lookup needs it too.', 'error');
+            showStatus('Couldn’t reach the scan service. Check your connection and reload — barcode lookup needs it too.', 'error');
         }
     }
 
@@ -168,7 +168,7 @@
             const row = create('div', 'meal-item-row');
             const nameField = create('div', 'meal-item-field');
             const nameId = `meal-item-name-${index}`;
-            const nameLabel = create('label', '', 'Food in frame');
+            const nameLabel = create('label', '', 'Food name');
             nameLabel.htmlFor = nameId;
             const nameInput = create('input');
             nameInput.type = 'text'; nameInput.id = nameId; nameInput.maxLength = 100; nameInput.value = item.name;
@@ -181,19 +181,19 @@
             amountLabel.htmlFor = amountId;
             const amountInput = create('input');
             amountInput.type = 'number'; amountInput.id = amountId; amountInput.min = '1'; amountInput.max = '3000'; amountInput.step = '1'; amountInput.value = String(Math.round(item.amountGrams));
-            const range = create('small', '', `Visual range: ${rangeGrams(item).join('–')} g`);
+            const range = create('small', '', `Estimated portion: ${rangeGrams(item).join('–')} g`);
             amountInput.addEventListener('input', () => {
                 const value = Number(amountInput.value);
                 if (Number.isFinite(value) && value >= 1 && value <= 3000) {
                     draft.items[index].amountGrams = value;
-                    range.textContent = `Visual range: ${rangeGrams(item).join('–')} g`;
+                    range.textContent = `Estimated portion: ${rangeGrams(item).join('–')} g`;
                     recomputeDraft();
                 }
             });
             amountField.append(amountLabel, amountInput, range);
 
             const candidateField = create('div', 'meal-item-field meal-item-candidate');
-            const candidateLabel = create('label', '', item.candidates.length ? 'Nutrition record' : 'Nutrition match');
+            const candidateLabel = create('label', '', 'Nutrition info');
             const candidateId = `meal-item-match-${index}`;
             candidateLabel.htmlFor = candidateId;
             const candidateSelect = create('select'); candidateSelect.id = candidateId;
@@ -234,7 +234,7 @@
                     draft.items[index].candidates = data.candidates;
                     draft.items[index].selectedId = data.candidates[0].id;
                     renderItemRows(); recomputeDraft();
-                    $('meal-search-status').textContent = `Matches updated for “${draft.items[index].name}”. Check the record and grams.`;
+                    $('meal-search-status').textContent = `Matches updated for “${draft.items[index].name}”. Check the food and grams.`;
                 } catch (error) {
                     $('meal-search-status').textContent = error.message || 'Search failed. Try again.';
                 } finally { searchButton.disabled = false; }
@@ -366,7 +366,7 @@
         }
 
         if (!meals.length) {
-            list.append(create('p', 'meal-empty-log', 'No meals logged yet. Scan a plate or look up a packaged food.'));
+            list.append(create('p', 'meal-empty-log', 'No meals logged yet. Scan a meal photo or look up a packaged food.'));
         }
 
         const byDate = new Map();
@@ -393,7 +393,7 @@
                 again.addEventListener('click', () => {
                     const all = getMeals();
                     all.push({ ...meal, id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, date: localDate(), items: meal.items.map((item) => ({ ...item })) });
-                    if (!safeSet(storageKey, JSON.stringify(all))) return showStatus('Browser storage is full. Delete old data before logging this meal.', 'error');
+                    if (!safeSet(storageKey, JSON.stringify(all))) return showStatus('This browser’s storage is full. Delete older FitCalc data before logging this meal.', 'error');
                     renderDailyLog(); if (draft) recomputeDraft();
                 });
 
@@ -415,7 +415,7 @@
                     const index = all.findIndex((entry) => entry.id === meal.id);
                     if (index < 0) return;
                     const [removed] = all.splice(index, 1);
-                    if (!safeSet(storageKey, JSON.stringify(all))) return showStatus('Browser storage is full. The meal was not removed.', 'error');
+                    if (!safeSet(storageKey, JSON.stringify(all))) return showStatus('This browser’s storage is full. The meal was not removed.', 'error');
                     undoState = { meal: removed, index };
                     clearTimeout(undoTimer);
                     undoTimer = setTimeout(() => { undoState = null; renderDailyLog(); }, 8000);
@@ -433,16 +433,16 @@
         const progress = $('meal-day-progress');
         const todays = getTodaysMeals();
         const totals = dailyValues(todays);
-        if (!targets) progress.textContent = todays.length ? 'Set a calorie and macro target above to see your remaining amounts.' : '';
+        if (!targets) progress.textContent = todays.length ? 'Set your daily targets in 01 Your details to see what is left today.' : '';
         else if (!todays.length) progress.textContent = `Daily targets · ${format(targets.calories)} kcal · ${format(targets.protein)} g protein · ${format(targets.carbs)} g carbs · ${format(targets.fat)} g fat`;
         else progress.textContent = `Today · ${remainingText(targets.calories, totals.calories, 'kcal')} · protein ${remainingText(targets.protein, totals.protein, 'g')} · carbs ${remainingText(targets.carbs, totals.carbs, 'g')} · fat ${remainingText(targets.fat, totals.fat, 'g')}`;
     }
 
     function showDraft() {
         $('meal-analysis').classList.remove('hidden');
-        $('meal-analysis-title').textContent = draft.mealName || 'Your detected meal';
-        $('meal-confidence').textContent = `${draft.confidence} visual confidence`;
-        $('meal-ai-note').textContent = draft.note || 'Check each detected food and portion. Estimates can miss ingredients hidden in mixed dishes.';
+        $('meal-analysis-title').textContent = draft.mealName || 'Your meal';
+        $('meal-confidence').textContent = `Scan confidence: ${draft.confidence}`;
+        $('meal-ai-note').textContent = draft.note || 'Check each food and amount below. Scans can miss ingredients mixed into a dish.';
         renderItemRows(); recomputeDraft();
         $('meal-analysis').scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' });
     }
@@ -462,7 +462,7 @@
         imageUrl = null;
         $('meal-notes').value = '';
         $('meal-barcode').value = '';
-        showStatus(message || (scanReady ? 'Ready · photo reading and barcode lookup are free. Nutrition values are estimates you can correct.' : 'Scan cleared.'), message ? 'ready' : '');
+        showStatus(message || (scanReady ? 'Ready — scan a meal photo or look up a barcode. You check every result before it is logged.' : 'Photo cleared.'), message ? 'ready' : '');
     }
 
     function handlePhoto(file) {
@@ -482,22 +482,22 @@
         $('meal-photo-preview').classList.remove('hidden');
         $('meal-photo-title').textContent = file.name;
         $('meal-photo-hint').textContent = 'Photo selected. FitCalc will shrink it before sending.';
-        showStatus(scanReady ? 'Photo ready. Add context if useful, then read the plate.' : 'Photo ready.');
+        showStatus(scanReady ? 'Photo ready. Add a note if it helps, then scan this meal.' : 'Photo ready.');
     }
     $('meal-photo').addEventListener('change', () => handlePhoto($('meal-photo').files?.[0]));
     $('meal-photo-camera').addEventListener('change', () => handlePhoto($('meal-photo-camera').files?.[0]));
 
     $('meal-scan-form').addEventListener('submit', async (event) => {
         event.preventDefault();
-        if (!scanReady) return showStatus('Photo reading is not available right now. You can look up a barcode or reload the page.', 'error');
+        if (!scanReady) return showStatus('Photo scanning is not available right now. You can look up a barcode or reload the page.', 'error');
         if (!currentImage) return showStatus('Choose a meal photo first.', 'error');
         const button = $('meal-scan-button');
         const cancel = $('meal-cancel-button');
         button.disabled = true;
         button.setAttribute('aria-busy', 'true');
-        button.querySelector('span').textContent = 'Reading plate…';
+        button.querySelector('span').textContent = 'Scanning meal…';
         cancel.classList.remove('hidden');
-        showStatus('Reading the photo and matching nutrition records… This can take up to a minute.');
+        showStatus('Reading the photo and matching foods… This can take up to a minute.');
         scanController = new AbortController();
         try {
             const image = await compressImage(currentImage);
@@ -509,7 +509,7 @@
             const data = await response.json();
             if (!response.ok) throw new Error(data.error || 'Meal scan failed. Try another photo.');
             draft = normalizeDraft(data);
-            showStatus('Review the food matches and adjust grams before logging.', 'ready');
+            showStatus('Check each food and amount before adding it to your log.', 'ready');
             showDraft();
         } catch (error) {
             showStatus(error.name === 'AbortError' ? 'Scan cancelled. Your photo was not sent.' : (error.message || 'Meal scan failed. Try another photo.'), error.name === 'AbortError' ? '' : 'error');
@@ -517,7 +517,7 @@
             scanController = null;
             cancel.classList.add('hidden');
             button.removeAttribute('aria-busy');
-            button.querySelector('span').textContent = 'Read this plate';
+            button.querySelector('span').textContent = 'Scan this meal';
             button.disabled = !scanReady;
         }
     });
@@ -526,10 +526,10 @@
     $('meal-barcode-form').addEventListener('submit', async (event) => {
         event.preventDefault();
         const barcode = $('meal-barcode').value.trim();
-        if (!serverReady) return showStatus('Barcode lookup needs the meal service. Check your connection and reload.', 'error');
+        if (!serverReady) return showStatus('Barcode lookup needs the scan service. Check your connection and reload.', 'error');
         if (!barcode) return showStatus('Enter the digits printed under the barcode.', 'error');
         const button = $('meal-barcode-form').querySelector('button'); button.disabled = true;
-        showStatus('Looking for the package label…');
+        showStatus('Looking up this barcode…');
         try {
             const response = await fetch('/api/product-lookup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ barcode }) });
             const data = await response.json();
@@ -537,9 +537,9 @@
             if (!draft) draft = { mealName: data.mealName || 'Packaged food', note: 'Label lookup · starting portion is 100 g; adjust it to the amount eaten.', confidence: 'label data', items: [] };
             draft.items.push({ ...data.item, baseGrams: 100, rangeLowGrams: 100, rangeHighGrams: 100, candidates: data.item.candidates, selectedId: data.item.candidates[0]?.id || '' });
             $('meal-barcode').value = '';
-            showStatus('Package nutrition found. Check the amount in grams before logging.', 'ready');
+            showStatus('Found the package label. Check the amount in grams before adding.', 'ready');
             showDraft();
-        } catch (error) { showStatus(error.message || 'Product lookup failed.', 'error'); }
+        } catch (error) { showStatus(error.message || 'Barcode lookup failed.', 'error'); }
         finally { button.disabled = !serverReady; }
     });
 
@@ -590,7 +590,7 @@
             date: localDate(), title: draft.mealName, items: draft.items.map((item) => ({ ...item }))
         };
         const entries = getMeals(); entries.push(meal);
-        if (!safeSet(storageKey, JSON.stringify(entries))) return showStatus('Browser storage is full. Remove older data before saving this meal.', 'error');
+        if (!safeSet(storageKey, JSON.stringify(entries))) return showStatus('This browser’s storage is full. Delete older FitCalc data before saving this meal.', 'error');
         renderDailyLog();
         clearDraft('Added to today on this device. The photo was not saved.');
     });

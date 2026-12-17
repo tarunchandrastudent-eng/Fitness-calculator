@@ -224,10 +224,10 @@
     form.addEventListener('change', () => { markStale(); updateLiveBmi(); });
 
     function bmiCategory(bmi) {
-        if (bmi < 18.5) return { label: 'Below reference (WHO)', color: 'var(--tone-low)' };
-        if (bmi < 25) return { label: 'Within reference (WHO)', color: 'var(--tone-normal)' };
-        if (bmi < 30) return { label: 'Above reference (WHO)', color: 'var(--tone-high)' };
-        return { label: 'Well above reference (WHO)', color: 'var(--tone-obese)' };
+        if (bmi < 18.5) return { label: 'Below typical range (WHO)', color: 'var(--tone-low)' };
+        if (bmi < 25) return { label: 'Within typical range (WHO)', color: 'var(--tone-normal)' };
+        if (bmi < 30) return { label: 'Above typical range (WHO)', color: 'var(--tone-high)' };
+        return { label: 'Well above typical range (WHO)', color: 'var(--tone-obese)' };
     }
     function currentInput() {
         const weight = Number($('weight').value);
@@ -262,8 +262,8 @@
         return updateTargets({ ...input, bmi, category: bmiCategory(bmi), mifflin, bmr, tdee, formulaTdee: tdee, tdeeSource: 'formula', timestamp: Date.now() });
     }
 
-    const goalNames = { 'fat-loss': 'Fat loss', maintenance: 'Maintenance', 'muscle-gain': 'Muscle gain' };
-    const activityNames = { 1.2: 'Sedentary', 1.375: 'Light', 1.55: 'Moderate', 1.725: 'Active', 1.9: 'Very active' };
+    const goalNames = { 'fat-loss': 'Lose weight', maintenance: 'Stay at the same weight', 'muscle-gain': 'Gain muscle' };
+    const activityNames = { 1.2: 'Mostly sitting', 1.375: 'Light', 1.55: 'Moderate', 1.725: 'Active', 1.9: 'Very active' };
     function weightText(kg, targetUnit = unit) {
         return targetUnit === 'imperial' ? `${(kg * 2.20462).toFixed(1)} lb` : `${kg.toFixed(1)} kg`;
     }
@@ -290,23 +290,23 @@
         const heightM = data.heightCm / 100;
         const minWeightKg = 18.5 * heightM * heightM;
         const maxWeightKg = 24.9 * heightM * heightM;
-        $('healthy-weight-range').textContent = `WHO adult reference range: ${weightText(minWeightKg, data.unit)}–${weightText(maxWeightKg, data.unit)}`;
+        $('healthy-weight-range').textContent = `Typical weight for your height (WHO): ${weightText(minWeightKg, data.unit)}–${weightText(maxWeightKg, data.unit)}`;
         if (Number.isFinite(data.waistCm) && data.waistCm > 0) {
             const ratio = data.waistCm / data.heightCm;
-            if (data.bmi >= 35) $('waist-ratio-result').textContent = `Waist-to-height ratio ${ratio.toFixed(2)} · NICE recommends interpreting this alongside BMI when BMI is below 35.`;
+            if (data.bmi >= 35) $('waist-ratio-result').textContent = `Waist-to-height ratio ${ratio.toFixed(2)} · most useful alongside BMI when BMI is below 35 (NICE).`;
             else {
-                const range = ratio < 0.4 ? 'Below 0.40 · interpret with other measures' : ratio < 0.5 ? '0.40–0.49 · healthy central-adiposity range' : ratio < 0.6 ? '0.50–0.59 · increased central adiposity' : '0.60+ · high central adiposity';
+                const range = ratio < 0.4 ? 'below the usual 0.40–0.49 range — read it with your other results' : ratio < 0.5 ? 'within the usual healthy range (0.40–0.49)' : ratio < 0.6 ? 'above the usual healthy range (0.40–0.49)' : 'high (0.60 or more)';
                 $('waist-ratio-result').textContent = `Waist-to-height ratio ${ratio.toFixed(2)} · ${range}`;
             }
-        } else $('waist-ratio-result').textContent = 'Add a waist measurement for extra context.';
+        } else $('waist-ratio-result').textContent = 'Add a waist measurement in 01 Your details for extra context.';
         const gauge = Math.min(Math.max(data.bmi / 50 * 100, 0), 100);
         $('bmi-gauge-progress').style.strokeDashoffset = 345 - 345 * gauge / 100;
         $('bmi-gauge-progress').style.stroke = data.category.color;
         $('bmr-value').textContent = Math.round(data.bmr).toLocaleString();
         $('tdee-value').textContent = Math.round(data.tdee).toLocaleString();
-        $('tdee-description').textContent = data.tdeeSource === 'trend' ? 'Personal estimate from your intake and logged weight trend' : 'Formula estimate of daily energy use';
+        $('tdee-description').textContent = data.tdeeSource === 'trend' ? 'Your own estimate, from your weigh-ins and average calories' : 'Formula estimate from your details and activity';
         $('goal-calories-value').textContent = data.target.toLocaleString();
-        $('goal-label').textContent = `${goalNames[data.goal]} · ${data.goal === 'maintenance' ? 'maintenance calories' : `${data.adjustment} kcal ${data.goal === 'fat-loss' ? 'deficit' : 'surplus'}`}`;
+        $('goal-label').textContent = data.goal === 'maintenance' ? 'To stay around the same weight' : `${data.adjustment} kcal/day ${data.goal === 'fat-loss' ? 'less' : 'more'} than what you burn`;
         $('protein-value').textContent = Math.round(data.protein);
         $('fat-value').textContent = Math.round(data.fat);
         $('carbs-value').textContent = Math.round(data.carbs);
@@ -316,14 +316,14 @@
         document.querySelector('.macro-item.protein .macro-chip').textContent = `${Math.round(data.splits[0] * 100)}%`;
         document.querySelector('.macro-item.fat .macro-chip').textContent = `${Math.round(data.splits[1] * 100)}%`;
         document.querySelector('.macro-item.carbs .macro-chip').textContent = `${Math.round(data.splits[2] * 100)}%`;
-        $('results-method').textContent = `${data.bodyFat === null ? 'Mifflin–St Jeor' : 'Katch–McArdle'} BMR × ${Number(data.activity).toFixed(2)} activity · ${data.tdeeSource === 'trend' ? 'maintenance replaced by your logged trend' : 'formula maintenance'} · estimates, not measurements.`;
+        $('results-method').textContent = `Estimated with the ${data.bodyFat === null ? 'Mifflin–St Jeor' : 'Katch–McArdle'} formula × ${Number(data.activity).toFixed(2)} activity level${data.tdeeSource === 'trend' ? ', with daily energy use replaced by your own weigh-in trend' : ''}. An estimate, not a measurement.`;
         const insights = [];
-        insights.push({ title: 'How this estimate was calculated', text: data.bodyFat === null ? 'BMR uses the Mifflin–St Jeor equation. Your maintenance figure is BMR multiplied by your selected activity level.' : `BMR uses Katch–McArdle because you entered body fat. Mifflin–St Jeor estimate: ${Math.round(data.mifflin).toLocaleString()} kcal/day.` });
-        insights.push({ title: 'A baseline, not a verdict', text: 'BMR and activity multipliers estimate energy use. Your weight trend and accurately logged intake can help refine the maintenance estimate over time.' });
-        if (data.goal === 'fat-loss' && data.target < (data.sex === 'female' ? 1200 : 1500)) insights.push({ title: 'Review this target', text: 'This estimate is unusually low for many adults. Check it with a qualified healthcare professional before acting on it; individual needs vary.' });
-        if (data.bmi < 18.5 || data.bmi >= 30) insights.push({ title: 'BMI context', text: 'BMI is a screening measure, not a diagnosis, and cannot distinguish muscle from fat. WHO adult cut-offs are shown; South Asian and other groups may use lower thresholds. A healthcare professional can interpret your result with other information.' });
-        if (data.bmi >= 35) insights.push({ title: 'Waist measurement', text: 'Waist-to-height interpretation is most useful alongside BMI when BMI is below 35. Ask a healthcare professional for individualized context.' });
-        if (data.tdeeSource === 'trend') insights.push({ title: 'Your trend-based estimate', text: 'This estimate uses the change in your logged weight and the average intake you entered. Water shifts and intake-tracking error can move the result.' });
+        insights.push({ title: 'How this estimate was calculated', text: data.bodyFat === null ? 'Your resting calories use the Mifflin–St Jeor formula, multiplied by your activity level to estimate what you burn in a day.' : `Your resting calories use the Katch–McArdle formula because you entered body fat (Mifflin–St Jeor would give about ${Math.round(data.mifflin).toLocaleString()} kcal/day), multiplied by your activity level.` });
+        insights.push({ title: 'A starting point, not a verdict', text: 'The formula cannot know your body exactly. Logging your weight and food over a few weeks gives you a better personal estimate.' });
+        if (data.goal === 'fat-loss' && data.target < (data.sex === 'female' ? 1200 : 1500)) insights.push({ title: 'Review this target', text: 'This target is unusually low for most adults. Check it with a doctor or dietitian before following it; individual needs vary.' });
+        if (data.bmi < 18.5 || data.bmi >= 30) insights.push({ title: 'BMI context', text: 'BMI is a screening measure, not a diagnosis, and cannot tell muscle from fat. The ranges shown are WHO adult thresholds; South Asian and some other groups may use lower ones. A clinician can interpret your result alongside other information.' });
+        if (data.bmi >= 35) insights.push({ title: 'Waist measurement', text: 'Waist-to-height is harder to interpret when BMI is 35 or above. Ask a doctor or dietitian for individual context.' });
+        if (data.tdeeSource === 'trend') insights.push({ title: 'Your trend-based estimate', text: 'This estimate uses the change in your logged weight and the average calories you entered. Water shifts and logging errors can affect the result.' });
         $('insights-grid').innerHTML = insights.map((item) => `<div class="insight-item"><strong>${item.title}</strong><span>${item.text}</span></div>`).join('');
         $('insights-section').classList.remove('hidden');
         resultsSection.classList.remove('hidden');
@@ -350,7 +350,7 @@
         const weightKg = unit === 'imperial' ? weight / 2.20462 : weight;
         if (Number.isFinite(weight) && weight > 0 && Number.isFinite(heightCm) && heightCm >= 100 && heightCm <= 250) {
             const bmi = weightKg / ((heightCm / 100) ** 2);
-            output.textContent = `Provisional BMI ${bmi.toFixed(1)} · ${bmiCategory(bmi).label}. Finish the form for calorie and protein targets.`;
+            output.textContent = `Provisional BMI ${bmi.toFixed(1)} · ${bmiCategory(bmi).label}. Finish the form for your daily calorie and protein targets.`;
         } else output.textContent = 'Provisional BMI appears once height and weight are entered.';
     }
     function updatePace() {
@@ -398,7 +398,7 @@
     $('share-btn').addEventListener('click', async () => {
         if (!lastResults) return;
         const data = lastResults;
-        const text = `FitCalc estimate (${new Date().toLocaleDateString()}): BMI ${data.bmi.toFixed(1)} (${data.category.label}), maintenance ${Math.round(data.tdee)} kcal/day, target ${data.target} kcal/day, protein ${Math.round(data.protein)} g. Screening estimate, not medical advice.`;
+        const text = `FitCalc estimate (${new Date().toLocaleDateString()}): BMI ${data.bmi.toFixed(1)} (${data.category.label}), calories you burn per day ${Math.round(data.tdee)} kcal, daily target ${data.target} kcal, protein ${Math.round(data.protein)} g. Screening estimate, not medical advice.`;
         try {
             if (navigator.share) await navigator.share({ title: 'My FitCalc estimate', text, url: location.href });
             else { await navigator.clipboard.writeText(text); toast('Summary copied.'); }
@@ -414,16 +414,16 @@
         const rows = [
             ['Date', new Date().toLocaleDateString()],
             ['Age', `${data.age}`],
-            ['Sex used by formula', data.sex === 'male' ? 'Male' : 'Female'],
+            ['Sex (for formula)', data.sex === 'male' ? 'Male' : 'Female'],
             ['Weight', weightText(data.weightKg, data.unit)],
             ['Height', heightText(data.heightCm, data.unit)],
             ['Activity', activityNames[data.activity] || String(data.activity)],
-            ['Goal', `${goalNames[data.goal]}${data.goal === 'maintenance' ? '' : ` · ${data.adjustment} kcal/day`}`],
+            ['Goal', `${goalNames[data.goal]}${data.goal === 'maintenance' ? '' : ` · ${data.adjustment} kcal/day ${data.goal === 'fat-loss' ? 'less' : 'more'}`}`],
             ['BMI', `${data.bmi.toFixed(1)} · ${data.category.label}`],
-            ['Healthy weight range (WHO)', `${weightText(18.5 * (data.heightCm / 100) ** 2, data.unit)}–${weightText(24.9 * (data.heightCm / 100) ** 2, data.unit)}`],
-            ['BMR', `${Math.round(data.bmr).toLocaleString()} kcal/day`],
-            ['Maintenance', `${Math.round(data.tdee).toLocaleString()} kcal/day`],
-            ['Target intake', `${data.target.toLocaleString()} kcal/day`],
+            ['Typical weight range (WHO)', `${weightText(18.5 * (data.heightCm / 100) ** 2, data.unit)}–${weightText(24.9 * (data.heightCm / 100) ** 2, data.unit)}`],
+            ['Calories at rest', `${Math.round(data.bmr).toLocaleString()} kcal/day`],
+            ['Calories you burn per day', `${Math.round(data.tdee).toLocaleString()} kcal/day`],
+            ['Daily calorie target', `${data.target.toLocaleString()} kcal/day`],
             ['Protein / fat / carbs', `${Math.round(data.protein)} g / ${Math.round(data.fat)} g / ${Math.round(data.carbs)} g`]
         ];
         const history = readHistory().sort((a, b) => a.date.localeCompare(b.date));
@@ -449,7 +449,7 @@
         });
         const method = document.createElement('p');
         method.className = 'print-note';
-        method.textContent = 'Method: BMI = weight ÷ height². BMR uses Mifflin–St Jeor (or Katch–McArdle when body fat is given) × activity. Target applies the stated pace. WHO adult BMI cut-offs; NICE NG246 notes lower thresholds for South Asian and other groups.';
+        method.textContent = 'Method: BMI is weight in kg divided by height in metres squared. Calories at rest use Mifflin–St Jeor (or Katch–McArdle when body fat is given), multiplied by activity level to estimate what you burn per day; the daily calorie target then applies the chosen pace. WHO adult BMI ranges are shown; NICE NG246 notes lower thresholds for South Asian and other groups.';
         const sources = document.createElement('p');
         sources.className = 'print-note';
         sources.textContent = 'Sources: NHS/CDC/NICE adult guidance; Katori Indian recipe dataset (CC BY 4.0); USDA FoodData Central; Open Food Facts. FitCalc stores details and logs in this browser only.';
@@ -490,10 +490,10 @@
         $('calibration-progress').textContent = `${Math.min(trend.count, 7)} of 7 weigh-ins · ${Math.min(trend.days, 14)} of 14 days`;
         $('calibration-output').classList.toggle('hidden', !calibrationEstimate);
         if (calibrationEstimate) return;
-        if (lastResults && lastResults.tdeeSource === 'trend') status.textContent = lastResults.calibrationStale ? 'A new weigh-in was added. Your targets still use the previous trend estimate — recalculate above to update them.' : 'Your targets use your last trend estimate. Recalculate after more weigh-ins to refresh it.';
-        else if (ready) status.textContent = `Trend ready: ${trend.count} weigh-ins from ${trend.firstDate} to ${trend.lastDate}. Enter your average intake across those same dates.`;
-        else if (!trend.count) status.textContent = 'Log weight on at least 7 different days across 14 or more days to unlock a trend estimate.';
-        else status.textContent = `${trend.count} weigh-in${trend.count === 1 ? '' : 's'} across ${trend.days} day${trend.days === 1 ? '' : 's'} so far. Add at least 7 entries across 14 or more days.`;
+        if (lastResults && lastResults.tdeeSource === 'trend') status.textContent = lastResults.calibrationStale ? 'A new weigh-in was saved. Your targets still use your previous trend estimate — choose "Update my targets" above to refresh them.' : 'Your targets use your own estimate from your weigh-ins. Estimate again after more weigh-ins to refresh it.';
+        else if (ready) status.textContent = `Ready: ${trend.count} weigh-ins from ${trend.firstDate} to ${trend.lastDate}. Enter your average daily calories for the same dates.`;
+        else if (!trend.count) status.textContent = 'Log your weight on at least 7 different days across 14 or more days to unlock a personal estimate.';
+        else status.textContent = `${trend.count} weigh-in${trend.count === 1 ? '' : 's'} across ${trend.days} day${trend.days === 1 ? '' : 's'} so far. Keep logging until you reach 7 weigh-ins across 14+ days.`;
     }
     $('average-intake').addEventListener('input', () => {
         calibrationEstimate = null;
@@ -510,21 +510,21 @@
         }
         const averageIntake = Number($('average-intake').value);
         if (!Number.isFinite(averageIntake) || averageIntake < 500 || averageIntake > 8000) {
-            toast('Enter an average intake between 500 and 8,000 kcal/day.');
+            toast('Enter average daily calories between 500 and 8,000.');
             return;
         }
         const tdee = Math.round((averageIntake - trend.slopeKgPerDay * 7700) / 50) * 50;
         if (!Number.isFinite(tdee) || tdee < 500 || tdee > 8000) {
             calibrationEstimate = null;
             $('calibration-output').classList.add('hidden');
-            $('calibration-status').textContent = 'These inputs produce an out-of-range estimate. Check your weigh-ins and average intake, then try again.';
+            $('calibration-status').textContent = 'That result does not look right. Check your weigh-ins and average calories, then try again.';
             return;
         }
         calibrationEstimate = { tdee, averageIntake, count: trend.count, days: trend.days, firstDate: trend.firstDate, lastDate: trend.lastDate, slopeKgPerDay: trend.slopeKgPerDay };
         safeSet(averageIntakeKey, String(averageIntake));
         $('calibrated-tdee').textContent = tdee.toLocaleString();
-        $('calibration-note').textContent = `${trend.count} weigh-ins · ${trend.firstDate} to ${trend.lastDate}. Uses a rough 7,700 kcal/kg trend conversion; water shifts and intake logging errors can affect it.`;
-        $('calibration-status').textContent = 'Your personal maintenance estimate is ready.';
+        $('calibration-note').textContent = `${trend.count} weigh-ins · ${trend.firstDate} to ${trend.lastDate}. Rough rule: 7,700 calories per kg changed; water shifts and logging errors can affect it.`;
+        $('calibration-status').textContent = 'Your personal daily calorie estimate is ready.';
         $('calibration-output').classList.remove('hidden');
     });
     $('apply-calibration').addEventListener('click', () => {
@@ -536,8 +536,8 @@
         lastResults.calibration = { ...calibrationEstimate, appliedAt: Date.now() };
         updateTargets(lastResults);
         renderResults(lastResults);
-        $('calibration-status').textContent = 'Applied to your targets. Add more weigh-ins, then recalculate to refresh it.';
-        toast('Your targets now use your weight trend.');
+        $('calibration-status').textContent = 'Applied to your targets. Add more weigh-ins, then estimate again to refresh it.';
+        toast('Your calorie target now uses your own weigh-in estimate.');
     });
     function updateProgress() {
         const history = readHistory().sort((a, b) => a.date.localeCompare(b.date));
@@ -609,7 +609,7 @@
         const index = history.findIndex((entry) => entry.date === today);
         const entry = { date: today, kg };
         if (index >= 0) history[index] = entry; else history.push(entry);
-        if (!safeSet(historyKey, JSON.stringify(history))) { showWeightError('Browser storage is full. Clear older site data to keep logging.'); return; }
+        if (!safeSet(historyKey, JSON.stringify(history))) { showWeightError('This browser’s storage is full. Delete older FitCalc data to keep logging.'); return; }
         $('log-weight').value = '';
         $('log-weight').removeAttribute('aria-invalid');
         $('log-weight-error').classList.remove('visible');
