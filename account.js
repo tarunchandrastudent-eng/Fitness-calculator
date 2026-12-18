@@ -14,6 +14,7 @@
     const statusEl = $('account-status');
     const form = $('account-form');
     const signedInBox = $('account-signed-in');
+    const sessionList = $('account-session-list');
     let user = null;
     let meta = null;
     let storageFull = false;
@@ -247,18 +248,77 @@
         signedInBox.classList.toggle('hidden', !signedIn);
         form.classList.toggle('hidden', signedIn);
         $('account-email-label').textContent = signedIn ? user.email : '';
+        if (!signedIn) {
+            sessionList.replaceChildren();
+            const item = document.createElement('li');
+            item.className = 'session-row session-muted';
+            item.textContent = 'Open this section to see your sessions.';
+            sessionList.append(item);
+        }
+    }
+
+    function sessionDate(value) {
+        const date = new Date(Number(value));
+        return Number.isFinite(date.getTime()) ? date : null;
+    }
+    function renderSessions(sessions) {
+        sessionList.replaceChildren();
+        if (!sessions.length) {
+            const item = document.createElement('li');
+            item.className = 'session-row session-muted';
+            item.textContent = 'No active sessions found.';
+            sessionList.append(item);
+            return;
+        }
+        sessions.forEach((session) => {
+            const item = document.createElement('li');
+            item.className = 'session-row';
+            const label = document.createElement('span');
+            const name = document.createElement('strong');
+            name.textContent = session.current ? 'This device' : 'Signed-in device';
+            label.append(name);
+            if (session.current) {
+                const badge = document.createElement('span');
+                badge.className = 'session-current';
+                badge.textContent = ' · current';
+                label.append(badge);
+            }
+            const created = sessionDate(session.createdAt);
+            const expires = sessionDate(session.expiresAt);
+            const meta = document.createElement('time');
+            meta.textContent = `${created ? `Started ${created.toLocaleString()}` : 'Start time unknown'}${expires ? ` · expires ${expires.toLocaleDateString()}` : ''}`;
+            if (created) meta.dateTime = created.toISOString();
+            item.append(label, meta);
+            sessionList.append(item);
+        });
+    }
+    async function loadSessions() {
+        if (!user) return;
+        try {
+            const data = await api('/api/account/sessions');
+            renderSessions(Array.isArray(data.sessions) ? data.sessions : []);
+        } catch (error) {
+            sessionList.replaceChildren();
+            const item = document.createElement('li');
+            item.className = 'session-row session-muted';
+            item.textContent = error.message || 'Could not load sessions.';
+            sessionList.append(item);
+        }
     }
 
     async function startSession(nextUser) {
         user = nextUser;
         showUser();
         const stored = loadMeta();
+        const hasLocal = readArray(weightKey).length > 0 || readArray(mealKey).length > 0;
         let notice = '';
         if (stored && stored.user === user.email) {
             meta = stored;
-        } else if (stored && (readArray(weightKey).length || readArray(mealKey).length)) {
-            // Never move one account's local records into another account without asking.
-            const upload = window.confirm(`This browser already has weigh-ins or meals saved from ${stored.user}. Upload them to ${user.email}? Choose Cancel to keep them on this device only.`);
+        } else if (hasLocal) {
+            // Never upload existing local records into an account without asking,
+            // even when the sync bookkeeping in localStorage is missing.
+            const source = stored && stored.user ? `saved from ${stored.user}` : 'saved in this browser';
+            const upload = window.confirm(`This browser already has weigh-ins or meals ${source}. Upload them to ${user.email}? Choose Cancel to keep them on this device only.`);
             baseline(user.email, upload);
             if (!upload) notice = 'Signed in. Records already in this browser were not uploaded to this account.';
         } else {
@@ -266,6 +326,7 @@
         }
         await sync();
         if (notice) setStatus(notice);
+        loadSessions();
     }
 
     async function submitCredentials(path) {
@@ -301,10 +362,36 @@
 
     $('account-sync-now').addEventListener('click', () => sync());
 
+    $('account-sessions').addEventListener('toggle', () => {
+        if ($('account-sessions').open) loadSessions();
+    });
+
+    $('account-revoke-others').addEventListener('click', async () => {
+        const button = $('account-revoke-others');
+        button.disabled = true;
+        try {
+            const result = await api('/api/account/sessions/revoke-others', {});
+            const count = Number(result.revoked) || 0;
+            setStatus(count > 0 ? `Signed out ${count} other session${count === 1 ? '' : 's'}.` : 'No other sessions were signed in.');
+            await loadSessions();
+        } catch (error) {
+            setStatus(error.message);
+        } finally {
+            button.disabled = false;
+        }
+    });
+
     $('account-sign-out').addEventListener('click', async () => {
         const button = $('account-sign-out');
         button.disabled = true;
-        try { await api('/api/auth/logout', {}); } catch (_) {}
+        try {
+            await api('/api/auth/logout', {});
+        } catch (_) {
+            // Keep the signed-in UI: the HttpOnly cookie is still live on the server.
+            setStatus('Sign out failed — check your connection and try again.');
+            button.disabled = false;
+            return;
+        }
         user = null;
         showUser();
         setStatus('Signed out. Everything stays in this browser.');
@@ -318,7 +405,8 @@
             const data = await api('/api/account/export');
             const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
             const link = document.createElement('a');
-            link.href = url; link.download = 'fitcalc-cloud-copy.json'; link.click(); URL.revokeObjectURL(url);
+            link.href = url; link.download = 'fitcalc-cloud-copy.json'; link.click();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
             setStatus('Cloud copy downloaded.');
         } catch (error) {
             setStatus(error.message);
@@ -341,7 +429,8 @@
             await api('/api/auth/password', { currentPassword, newPassword });
             $('account-current-password').value = '';
             $('account-new-password').value = '';
-            setStatus('Password changed.');
+            setStatus('Password changed. Other devices were signed out.');
+            loadSessions();
         } catch (error) {
             setStatus(error.message);
         } finally {
@@ -400,5 +489,6 @@
         setStatus('Signed out. Everything stays in this browser.');
     }).catch(() => {
         showUser();
+        setStatus('Couldn’t check your account — reload the page to try again.');
     });
 })();

@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Syntax check all JS/MJS files
+        shell: bash
+        run: |
+          set -euo pipefail
+          find . -path ./.git -prune -o \( -name '*.js' -o -name '*.mjs' \) -type f -print | while read -r file; do
+            node --check "$file"
+          done
+      - name: Run tests
+        run: npm test

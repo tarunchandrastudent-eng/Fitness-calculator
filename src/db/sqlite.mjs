@@ -112,7 +112,11 @@ export function openDatabase(filePath) {
     const db = new DatabaseSync(filePath);
     db.exec('PRAGMA busy_timeout = 5000');
     db.exec('PRAGMA foreign_keys = ON');
-    if (filePath !== ':memory:') db.exec('PRAGMA journal_mode = WAL');
+    db.exec('PRAGMA synchronous = NORMAL');
+    if (filePath !== ':memory:') {
+        db.exec('PRAGMA journal_mode = WAL');
+        db.exec('PRAGMA wal_autocheckpoint = 1000');
+    }
 
     const version = db.prepare('PRAGMA user_version').get().user_version;
     if (version > SCHEMA_VERSION) {
@@ -159,6 +163,11 @@ export function openDatabase(filePath) {
         sessionDeleteForUser: db.prepare('DELETE FROM sessions WHERE user_id = ?'),
         sessionDeleteOthers: db.prepare(
             'DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?'
+        ),
+        sessionListForUser: db.prepare(
+            `SELECT token_hash, created_at, expires_at FROM sessions
+             WHERE user_id = ? AND expires_at > ?
+             ORDER BY created_at DESC, token_hash ASC LIMIT 50`
         ),
         sessionDeleteExpired: db.prepare('DELETE FROM sessions WHERE expires_at <= ?'),
 
@@ -212,6 +221,7 @@ export function openDatabase(filePath) {
     };
 
     const cacheStmts = {};
+    let lastCachePrune = Date.now();
     for (const [kind, { table, keyColumn }] of Object.entries(CACHE_TABLES)) {
         cacheStmts[kind] = {
             get: db.prepare(`SELECT payload, fetched_at FROM ${table} WHERE ${keyColumn} = ?`),
@@ -269,7 +279,14 @@ export function openDatabase(filePath) {
             stmt.sessionDeleteForUser.run(userId);
         },
         deleteOthers(userId, keepTokenHash) {
-            stmt.sessionDeleteOthers.run(userId, keepTokenHash);
+            return stmt.sessionDeleteOthers.run(userId, keepTokenHash).changes;
+        },
+        listForUser(userId, nowMs) {
+            return stmt.sessionListForUser.all(userId, nowMs).map((row) => ({
+                tokenHash: row.token_hash,
+                createdAt: row.created_at,
+                expiresAt: row.expires_at
+            }));
         },
         deleteExpired(nowMs) {
             stmt.sessionDeleteExpired.run(nowMs);
@@ -345,6 +362,13 @@ export function openDatabase(filePath) {
         set(kind, key, value, fetchedAt = Date.now()) {
             const { set } = cacheStatements(kind);
             set.run(key, JSON.stringify(value), fetchedAt);
+            // Opportunistic prune keeps provider caches bounded in long-running processes.
+            if (fetchedAt - lastCachePrune > 60 * 60 * 1000) {
+                lastCachePrune = fetchedAt;
+                for (const [cacheKind, entry] of Object.entries(cacheStmts)) {
+                    entry.prune.run(fetchedAt - PRUNE_MS[cacheKind]);
+                }
+            }
         }
     };
 

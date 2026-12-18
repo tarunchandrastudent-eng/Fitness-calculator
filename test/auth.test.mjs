@@ -76,13 +76,13 @@ test('register, duplicate register, login, me and logout', async () => {
     assert.equal(auth.userIdFromToken(session.token), null);
 });
 
-test('new hashes use N=32768 and verify', async () => {
+test('new hashes use N=131072 and verify', async () => {
     const started = Date.now();
     const hash = await hashPassword(PASSWORD);
     const elapsed = Date.now() - started;
     console.log(`hashPassword took about ${Math.round(elapsed)} ms`);
 
-    assert.ok(hash.startsWith('scrypt$32768$8$1$'), hash);
+    assert.ok(hash.startsWith('scrypt$131072$8$1$'), hash);
     assert.equal(await verifyPassword(PASSWORD, hash), true);
     assert.equal(await verifyPassword('nottheright1', hash), false);
 
@@ -109,7 +109,7 @@ test('old N=16384 hashes still verify and logins upgrade them in place', async (
     assert.equal(auth.me(session.token).email, email);
 
     const stored = db.users.findByEmail(email).passwordHash;
-    assert.ok(stored.startsWith('scrypt$32768$8$1$'), stored);
+    assert.ok(stored.startsWith('scrypt$131072$8$1$'), stored);
     assert.equal(await verifyPassword(password, stored), true);
 
     const again = await auth.login({ email, password });

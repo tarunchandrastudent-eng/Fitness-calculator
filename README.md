@@ -39,7 +39,7 @@ Auth is email and password. Passwords are hashed with scrypt, sessions use an Ht
 
 What the server does today:
 
-- Passwords are hashed with scrypt (N=32768, r=8, p=1, 16-byte salt, 64-byte key). Signing in upgrades a hash that was stored with an older work factor.
+- Passwords are hashed with scrypt (N=131072, r=8, p=1, 16-byte salt, 64-byte key). Signing in upgrades a hash that was stored with an older work factor.
 - Sessions are random 32-byte tokens; only their SHA-256 hash is stored. The cookie is `HttpOnly` and `SameSite=Lax`, and adds `Secure` when `TLS_TERMINATED=true`. Sessions expire after `SESSION_DAYS` and changing the password signs out every other device.
 - Rate limits: 5 photo scans, 30 food searches, 20 barcode lookups and 60 syncs per minute; 30 auth actions per 15 minutes per IP; 5 failed logins per 15 minutes per email and IP combination (successful sign-in clears the count). Limits respond with `429` and `Retry-After`.
 - A daily cap on Gemini meal scans (`MAX_DAILY_SCANS`) and a 256 KB sync body limit, 3 MB photo limit, and 10 s header / 30 s request timeouts.
@@ -48,11 +48,15 @@ What the server does today:
 - Every account and sync query is scoped by the session's user id, so a request cannot read or change another user's rows.
 - Request logging includes a request id, path, status, duration and a hashed IP; never bodies, photos, emails or tokens.
 - Graceful shutdown, SQLite in WAL mode with a 5 s busy timeout, and forward-only schema versioning (`PRAGMA user_version`).
-- Gzip compression for text assets, ETag revalidation, and immutable one-year caching for self-hosted fonts; HTML is sent `no-cache`.
+- Brotli and gzip compression for text assets (negotiated via `Accept-Encoding`, `br` preferred), ETag revalidation, and immutable one-year caching for self-hosted fonts; HTML is sent `no-cache`. Static assets are cached in memory keyed by file and validated with `stat` (mtime/size), so edits on disk are picked up without a restart.
 
 Backups and restores are described in [docs/OPERATIONS.md](docs/OPERATIONS.md). The full audit is in [docs/SECURITY-AUDIT.md](docs/SECURITY-AUDIT.md).
 
 The server does not terminate TLS itself. Bind it to loopback and put a TLS proxy in front before exposing it publicly.
+
+## Deployment
+
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the production checklist: environment variables (`ALLOWED_ORIGINS`, `TLS_TERMINATED`, `TRUST_PROXY`, ...), reverse-proxy TLS and HSTS/cookie flags, `/api/ready` vs `/api/health`, scheduled backups and restore drills, single-process SQLite limits and the Postgres path for horizontal scale, in-memory rate-limit caveats, Docker build/run, rollback, smoke-test commands, and security header / `security.txt` verification. CI runs `node --check` over all JS/MJS files and `npm test` on Node 24 via `.github/workflows/ci.yml`.
 
 ## Docker
 
@@ -77,7 +81,7 @@ docker compose up --build
 
 ## Tests
 
-`npm test` runs the browser-logic suite, the HTTP/API suite, and the database, auth and backup suites (147 checks in total). They use in-memory or temporary databases and a fake provider layer, so no network calls and no real Gemini scans run.
+`npm test` runs the browser-logic suite, the HTTP/API suite, and the database, auth and backup suites (159 checks in total: 101 browser-logic + 38 API + 10 database + 6 auth + 4 backup). They use in-memory or temporary databases and a fake provider layer, so no network calls and no real Gemini scans run. Browser suites for accessibility, sync, privacy and sessions live outside the repo and are run against a live instance; see [LOAD-TEST.md](docs/LOAD-TEST.md) for the stress methodology.
 
 ## Repository layout
 
@@ -106,7 +110,10 @@ The training folder contains no private photos or completed manifest. Add those 
 
 - [Meal scan setup and limitations](docs/README-MEAL-SCAN.md)
 - [Operations: backups, restore, rollback](docs/OPERATIONS.md)
+- [Deployment checklist](docs/DEPLOYMENT.md)
 - [Security audit and issue register](docs/SECURITY-AUDIT.md)
+- [Red-team findings and web research](docs/REDTEAM-RESEARCH.md)
+- [Load test and capacity report](docs/LOAD-TEST.md)
 - [Indian nutrition data research and licensing](docs/INDIAN-NUTRITION-DATA-RESEARCH.md)
 - [Website benchmark report](docs/BENCHMARK-REPORT.md)
 - [Colab training setup](training/README.md)

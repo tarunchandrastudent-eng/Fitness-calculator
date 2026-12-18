@@ -7,7 +7,7 @@ Plain notes for running FitCalc and keeping its data safe. Nothing here is autom
 All FitCalc data lives in one SQLite file:
 
 - Path: `DB_PATH`, resolved from the project root; default `var/fitcalc.sqlite`.
-- Journal mode: WAL. Expect `fitcalc.sqlite`, `fitcalc.sqlite-wal` and `fitcalc.sqlite-shm` side by side while the app runs.
+- Journal mode: WAL with `synchronous = NORMAL` (safe with WAL) and `wal_autocheckpoint = 1000`. Expect `fitcalc.sqlite`, `fitcalc.sqlite-wal` and `fitcalc.sqlite-shm` side by side while the app runs.
 - Tables: `users`, `sessions`, `weigh_ins`, `meals`, `user_state`, `barcode_cache`, `search_cache`.
 
 The file holds real user data: account emails and password hashes. It does not hold API keys; those come from `.env` / the environment.
@@ -71,7 +71,7 @@ Deploy the previous container image, or `git revert` the last commit, then resta
 - `SQLITE_BUSY`: another process holds a write lock. The app sets `busy_timeout` to 5s, so this should be rare; check for a second app instance, a backup tool, or a stuck shell holding the file open.
 - App exits at startup about configuration: `.env` is missing or incomplete. Copy `.env.example` to `.env` and fill in the values.
 - Health check fails (`/api/ready` not 200, or `/api/health` shows a provider as not configured): the process is down, the database is unreadable, or an API key is missing. `/api/ready` checks the database; `/api/health` reports which providers are configured.
-- Reading logs: each request writes one JSON line to stdout with `time`, `requestId`, `method`, `path`, `status`, `ms`, a hashed `ip`, `signedIn` and `code`. Filter on `"status":5` for server errors and on `"code"` for the app's error identifier; `requestId` also appears in the `x-request-id` response header.
+- Reading logs: each request writes one JSON line to stdout with `time`, `requestId`, `method`, `path`, `status`, `ms`, a hashed `ip`, `signedIn` and `code`. Filter on `"status":5` for server errors and on `"code"` for the app's error identifier; `requestId` also appears in the `x-request-id` response header and in JSON error bodies. Security events are separate single-line JSON records with `"level":"warn"` and an `event` name (`auth.login_failed`, `auth.login_locked`, `http.origin_rejected`, `http.content_type_rejected`, `rate_limit.*`, `auth.password_changed`, `account.deleted`); they carry the request id and hashed IP only, never emails, passwords, tokens or bodies. Every 5xx log line includes the request id. Fatal `uncaughtException` / `unhandledRejection` entries are logged before the process attempts graceful shutdown and exits 1.
 
 ## Secret hygiene
 

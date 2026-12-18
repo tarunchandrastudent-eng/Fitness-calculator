@@ -181,7 +181,7 @@
 
             const amountField = create('div', 'meal-item-field');
             const amountId = `meal-item-grams-${index}`;
-            const amountLabel = create('label', '', 'Amount · grams');
+            const amountLabel = create('label', '', 'Amount (g)');
             amountLabel.htmlFor = amountId;
             const amountInput = create('input');
             amountInput.type = 'number'; amountInput.id = amountId; amountInput.min = '1'; amountInput.max = '3000'; amountInput.step = '1'; amountInput.value = String(Math.round(item.amountGrams));
@@ -442,9 +442,31 @@
         const progress = $('meal-day-progress');
         const todays = getTodaysMeals();
         const totals = dailyValues(todays);
-        if (!targets) progress.textContent = todays.length ? 'Set your daily targets in 01 Your details to see what is left today.' : '';
-        else if (!todays.length) progress.textContent = `Daily targets · ${format(targets.calories)} kcal · ${format(targets.protein)} g protein · ${format(targets.carbs)} g carbs · ${format(targets.fat)} g fat`;
-        else progress.textContent = `Today · ${remainingText(targets.calories, totals.calories, 'kcal')} · protein ${remainingText(targets.protein, totals.protein, 'g')} · carbs ${remainingText(targets.carbs, totals.carbs, 'g')} · fat ${remainingText(targets.fat, totals.fat, 'g')}`;
+        progress.replaceChildren();
+        if (!targets) {
+            if (todays.length) progress.textContent = 'Set your daily targets in 01 Your details to see what is left today.';
+        } else if (!todays.length) {
+            progress.textContent = `Daily targets · ${format(targets.calories)} kcal · ${format(targets.protein)} g protein · ${format(targets.carbs)} g carbs · ${format(targets.fat)} g fat`;
+        } else {
+            const head = create('div', 'day-progress-head');
+            const eaten = Number.isFinite(totals.calories) ? `${format(totals.calories)} kcal eaten` : 'Partly logged';
+            head.append(create('strong', '', 'Today so far'), create('span', '', `${eaten} · ${remainingText(targets.calories, totals.calories, 'kcal')}`));
+            const bars = create('div', 'day-progress-bars');
+            [['calories', 'Calories', 'kcal'], ['protein', 'Protein', 'g'], ['carbs', 'Carbs', 'g'], ['fat', 'Fat', 'g']].forEach(([key, label, unit]) => {
+                const value = totals[key];
+                const cell = create('div', 'day-progress-item');
+                const top = create('div', 'day-progress-top');
+                top.append(create('span', '', label), create('small', '', remainingText(targets[key], value, unit)));
+                const track = create('div', 'day-progress-track');
+                const fill = create('div', `day-progress-fill is-${key}`);
+                fill.style.width = `${Number.isFinite(value) ? Math.min(100, Math.max(0, value / targets[key] * 100)) : 0}%`;
+                if (Number.isFinite(value) && value > targets[key] + 0.5) fill.classList.add('is-over');
+                track.append(fill);
+                cell.append(top, track);
+                bars.append(cell);
+            });
+            progress.append(head, bars);
+        }
     }
 
     function showDraft() {

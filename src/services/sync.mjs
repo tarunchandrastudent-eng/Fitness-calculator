@@ -1,9 +1,11 @@
 import { httpError } from '../errors.mjs';
 
 const MAX_ROWS = 500;
-const MAX_MEAL_BYTES = 32 * 1024;
+// Bounded so one account cannot turn every sync into a multi-megabyte JSON.parse.
+const MAX_MEAL_BYTES = 8 * 1024;
+const MAX_ACCOUNT_MEAL_BYTES = 8 * 1024 * 1024;
 const MAX_WEIGH_INS = 5000;
-const MAX_MEALS = 5000;
+const MAX_MEALS = 2000;
 const MAX_MEAL_ITEMS = 50;
 const TITLE_MAX = 120;
 const FUTURE_SKEW_MS = 5 * 60 * 1000;
@@ -130,6 +132,18 @@ export function createSync({ db, now = Date.now }) {
 
             if (db.weighIns.count(userId) + acceptedWeighIns.fresh > MAX_WEIGH_INS || db.meals.count(userId) + acceptedMeals.fresh > MAX_MEALS) {
                 throw httpError(409, 'This account has reached its sync limit. Delete old entries and try again.', 'LIMIT_REACHED');
+            }
+            // Bound the stored meal payload per account as well as the row count.
+            let mealBytes = 0;
+            for (const row of storedMeals.values()) mealBytes += Buffer.byteLength(JSON.stringify(row.items || []));
+            for (const row of acceptedMeals.rows) {
+                if (row.items === null) continue;
+                const previous = storedMeals.get(row.id);
+                if (previous) mealBytes -= Buffer.byteLength(JSON.stringify(previous.items || []));
+                mealBytes += Buffer.byteLength(JSON.stringify(row.items));
+            }
+            if (mealBytes > MAX_ACCOUNT_MEAL_BYTES) {
+                throw httpError(409, 'This account has reached its sync size limit. Delete old meals and try again.', 'LIMIT_REACHED');
             }
 
             const total = weighInsToWrite.length + mealsToWrite.length;

@@ -10,7 +10,7 @@ const PASSWORD_MIN = 10;
 const PASSWORD_MAX = 200;
 const SALT_BYTES = 16;
 const KEY_BYTES = 64;
-const SCRYPT_N = 32768;
+const SCRYPT_N = 131072;
 const SCRYPT_R = 8;
 const SCRYPT_P = 1;
 const MIN_SCRYPT_N = 16384;
@@ -33,7 +33,7 @@ export function validatePassword(password) {
     return password;
 }
 
-// OpenSSL's default 32 MiB maxmem cap rejects N=32768, so size the limit from N.
+// OpenSSL's default 32 MiB maxmem cap rejects high N, so size the limit from N.
 function scryptOptions(N) {
     return { N, r: SCRYPT_R, p: SCRYPT_P, maxmem: 128 * SCRYPT_R * (N + SCRYPT_P + 2) + 1024 };
 }
@@ -201,5 +201,23 @@ export function createAuth({ db, config, now = Date.now }) {
         return { account, weighIns: db.weighIns.list(userId), meals: db.meals.list(userId) };
     }
 
-    return { register, login, me, logout, changePassword, deleteAccount, exportData, userIdFromToken };
+    // The API exposes only a short hash of the stored token hash, never the token itself.
+    function listSessions(token) {
+        const session = liveSession(token);
+        if (!session) throw httpError(401, 'Sign in to see your sessions.', 'UNAUTHENTICATED');
+        return db.sessions.listForUser(session.userId, now()).map((row) => ({
+            id: createHash('sha256').update(row.tokenHash).digest('hex').slice(0, 12),
+            createdAt: row.createdAt,
+            expiresAt: row.expiresAt,
+            current: row.tokenHash === session.tokenHash
+        }));
+    }
+
+    function revokeOtherSessions(token) {
+        const session = liveSession(token);
+        if (!session) throw httpError(401, 'Sign in again to manage your sessions.', 'UNAUTHENTICATED');
+        return { revoked: db.sessions.deleteOthers(session.userId, session.tokenHash) };
+    }
+
+    return { register, login, me, logout, changePassword, deleteAccount, exportData, userIdFromToken, listSessions, revokeOtherSessions };
 }

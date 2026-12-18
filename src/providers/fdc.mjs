@@ -43,9 +43,8 @@ function normalizeFdcFood(food) {
 }
 
 function failureFor(status) {
-    const message = status === 401 || status === 403 ? 'USDA rejected the FDC_API_KEY. Check the key in .env.'
-        : status === 429 ? 'The USDA request limit was reached. Try again in a little while.'
-            : 'The nutrition database is temporarily unavailable.';
+    const message = status === 429 ? 'The USDA request limit was reached. Try again in a little while.'
+        : 'The nutrition database is temporarily unavailable.';
     return httpError(status === 429 ? 503 : 502, message, 'FDC_LOOKUP_FAILED');
 }
 

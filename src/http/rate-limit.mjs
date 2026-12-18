@@ -1,13 +1,14 @@
 const MINUTE = 60_000;
 const DAY = 86_400_000;
+const MAX_BUCKETS = 50_000;
 
-export function createLimiter({ limit, windowMs, now = Date.now }) {
+export function createLimiter({ limit, windowMs, now = Date.now, maxBuckets = MAX_BUCKETS }) {
     const buckets = new Map();
     let sweptAt = 0;
 
     // Lazily drop expired buckets instead of running a timer.
-    function sweep(timestamp) {
-        if (timestamp - sweptAt < MINUTE) return;
+    function sweep(timestamp, force = false) {
+        if (!force && timestamp - sweptAt < MINUTE) return;
         sweptAt = timestamp;
         for (const [key, bucket] of buckets) {
             if (bucket.resetAt <= timestamp) buckets.delete(key);
@@ -22,6 +23,14 @@ export function createLimiter({ limit, windowMs, now = Date.now }) {
             const id = String(key);
             let bucket = buckets.get(id);
             if (!bucket || bucket.resetAt <= timestamp) {
+                if (!bucket && buckets.size >= maxBuckets) {
+                    // cap: evicts the oldest-inserted bucket under IP-flood pressure; upgrade to a shared store at multi-instance scale
+                    sweep(timestamp, true);
+                    if (buckets.size >= maxBuckets) {
+                        const oldest = buckets.keys().next().value;
+                        buckets.delete(oldest);
+                    }
+                }
                 bucket = { count: 0, resetAt: timestamp + windowMs };
                 buckets.set(id, bucket);
             }
@@ -34,6 +43,12 @@ export function createLimiter({ limit, windowMs, now = Date.now }) {
         // A successful sign-in clears that key so only failures count toward a lockout.
         reset(key) {
             buckets.delete(String(key));
+        },
+        // Give back a slot when the charged request turned out to be invalid
+        // upstream, so malformed traffic cannot burn a caller's quota.
+        refund(key) {
+            const bucket = buckets.get(String(key));
+            if (bucket && bucket.count > 0) bucket.count -= 1;
         }
     };
 }
@@ -57,6 +72,9 @@ export function createDailyCap({ limit, now = Date.now }) {
             }
             count += 1;
             return { allowed: true, retryAfter: 0 };
+        },
+        refund() {
+            if (count > 0) count -= 1;
         }
     };
 }

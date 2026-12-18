@@ -29,11 +29,14 @@
     const themeKey = 'fitcalc-theme';
     function setTheme(theme) {
         document.documentElement.dataset.theme = theme;
-        document.documentElement.className = theme === 'dark' ? 'theme-dark' : 'theme-light';
+        document.documentElement.classList.toggle('theme-dark', theme === 'dark');
+        document.documentElement.classList.toggle('theme-light', theme !== 'dark');
         const toggle = $('theme-toggle');
         toggle.setAttribute('aria-pressed', String(theme === 'dark'));
         toggle.querySelector('.theme-toggle-label').textContent = theme === 'dark' ? 'Light' : 'Dark';
         toggle.title = `Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`;
+        const themeMeta = document.querySelector('meta[name="theme-color"]');
+        if (themeMeta) themeMeta.content = theme === 'dark' ? '#151914' : '#f6f3ea';
         safeSet(themeKey, theme);
     }
     const storedTheme = safeGet(themeKey);
@@ -49,6 +52,52 @@
         host.appendChild(item);
         setTimeout(() => item.remove(), 3500);
     }
+
+    // Page chrome: sticky masthead state, active section link, scroll reveals.
+    const mastheadBar = document.querySelector('.masthead-bar');
+    const navLinks = Array.from(document.querySelectorAll('.masthead-nav a[href^="#"]'));
+    const trackedSections = navLinks.map((link) => $(link.getAttribute('href').slice(1))).filter(Boolean);
+    function updateMasthead() {
+        if (mastheadBar) mastheadBar.classList.toggle('is-stuck', window.scrollY > 12);
+    }
+    updateMasthead();
+    window.addEventListener('scroll', updateMasthead, { passive: true });
+    if ('IntersectionObserver' in window && trackedSections.length) {
+        const ratios = new Map();
+        const sectionObserver = new IntersectionObserver((entries) => {
+            entries.forEach((entry) => ratios.set(entry.target.id, entry.isIntersecting ? entry.intersectionRatio : 0));
+            let activeId = '';
+            let best = 0.12;
+            trackedSections.forEach((section) => {
+                const ratio = ratios.get(section.id) || 0;
+                if (ratio > best) { best = ratio; activeId = section.id; }
+            });
+            navLinks.forEach((link) => {
+                const on = Boolean(activeId) && link.getAttribute('href') === `#${activeId}`;
+                link.classList.toggle('is-active', on);
+                if (on) link.setAttribute('aria-current', 'location'); else link.removeAttribute('aria-current');
+            });
+        }, { threshold: [0, 0.15, 0.3, 0.5, 0.7], rootMargin: '-72px 0px -35% 0px' });
+        trackedSections.forEach((section) => sectionObserver.observe(section));
+    }
+    const revealTargets = Array.from(document.querySelectorAll('[data-reveal]'));
+    if (revealTargets.length && !reduceMotion() && 'IntersectionObserver' in window) {
+        const revealObserver = new IntersectionObserver((entries, observer) => {
+            entries.forEach((entry) => {
+                if (!entry.isIntersecting) return;
+                entry.target.classList.add('is-visible');
+                observer.unobserve(entry.target);
+            });
+        }, { rootMargin: '0px 0px -6% 0px', threshold: 0.03 });
+        revealTargets.forEach((target) => revealObserver.observe(target));
+        document.documentElement.classList.add('js-reveal');
+    } else revealTargets.forEach((target) => target.classList.add('is-visible'));
+    document.querySelectorAll('[data-open-details]').forEach((link) => {
+        link.addEventListener('click', () => {
+            const details = $(link.dataset.openDetails);
+            if (details && details.tagName === 'DETAILS') details.open = true;
+        });
+    });
 
     // Units --------------------------------------------------------------
     function cmToFeetInches(cm) {
@@ -332,6 +381,21 @@
         $('tdee-value').textContent = Math.round(data.tdee).toLocaleString();
         $('tdee-description').textContent = data.tdeeSource === 'trend' ? 'Your own estimate, from your weigh-ins and average calories' : 'Formula estimate from your details and activity';
         $('goal-calories-value').textContent = data.target.toLocaleString();
+        // Comparison scale: target marker over stacked BMR + activity segments.
+        const scaleMax = Math.max(data.tdee, data.target, 1) * 1.04;
+        const bmrPct = Math.min(100, Math.max(0, data.bmr / scaleMax * 100));
+        const tdeePct = Math.min(100, Math.max(0, data.tdee / scaleMax * 100));
+        const targetPct = Math.min(100, Math.max(0, data.target / scaleMax * 100));
+        $('scale-bmr-fill').style.width = `${bmrPct}%`;
+        $('scale-activity-fill').style.left = `${bmrPct}%`;
+        $('scale-activity-fill').style.width = `${Math.max(0, tdeePct - bmrPct)}%`;
+        $('scale-target-marker').style.left = `${targetPct}%`;
+        $('scale-bmr-value').textContent = `${Math.round(data.bmr).toLocaleString()} kcal`;
+        $('scale-activity-value').textContent = `${Math.round(data.tdee - data.bmr).toLocaleString()} kcal`;
+        $('scale-target-value').textContent = `${data.target.toLocaleString()} kcal`;
+        const scaleGap = data.target - Math.round(data.tdee);
+        $('plan-scale-note').textContent = scaleGap === 0 ? 'Your target matches what you burn each day.' : scaleGap < 0 ? `Your target sits ${Math.abs(scaleGap).toLocaleString()} kcal below what you burn.` : `Your target sits ${scaleGap.toLocaleString()} kcal above what you burn.`;
+        $('bmi-band-marker').style.left = `${Math.min(100, Math.max(0, (data.bmi - 15) / 25 * 100))}%`;
         const tdeeText = Math.round(data.tdee).toLocaleString();
         if (data.goal === 'maintenance') {
             $('goal-label').textContent = 'Eat about the same as you burn each day to stay at this weight.';

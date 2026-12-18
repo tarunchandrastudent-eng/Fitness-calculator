@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { isIP } from 'node:net';
 
 const cookieName = 'fitcalc_session';
 
@@ -35,7 +36,11 @@ export function sendJson(response, status, body, headers = {}) {
 }
 
 export function sendError(response, status, message, code, headers = {}) {
-    sendJson(response, status, code ? { error: message, code } : { error: message }, headers);
+    const requestId = headers['x-request-id'] ?? response.getHeader('x-request-id');
+    const body = { error: message };
+    if (code) body.code = code;
+    if (requestId) body.requestId = String(requestId);
+    sendJson(response, status, body, requestId ? { 'x-request-id': String(requestId), ...headers } : headers);
 }
 
 export async function readJson(request, limit = 64 * 1024) {
@@ -96,8 +101,14 @@ export function clearSessionCookie(response, config = {}) {
 
 export function clientIp(request, config) {
     if (config.trustProxy) {
-        const forwarded = String(request.headers['x-forwarded-for'] || '').split(',')[0].trim();
-        if (forwarded) return forwarded;
+        // Proxies append the address they saw, so the right-most entry is the
+        // real client hop; left-most entries are attacker-controlled. Take the
+        // last valid IP and ignore anything that is not an IP.
+        const forwarded = String(request.headers['x-forwarded-for'] || '').split(',').map((value) => value.trim()).filter(Boolean);
+        for (let index = forwarded.length - 1; index >= 0; index -= 1) {
+            const candidate = forwarded[index].replace(/^::ffff:/i, '');
+            if (isIP(candidate)) return candidate;
+        }
     }
     return request.socket?.remoteAddress || 'unknown';
 }

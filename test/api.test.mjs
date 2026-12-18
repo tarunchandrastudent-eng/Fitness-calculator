@@ -1,10 +1,15 @@
 import { createServer, request as httpRequest } from 'node:http';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from '../src/config.mjs';
 import { openDatabase } from '../src/db/sqlite.mjs';
 import { createApp } from '../src/app.mjs';
+import { serveStatic } from '../src/http/static.mjs';
+import { createLimiter } from '../src/http/rate-limit.mjs';
 
 const projectRoot = fileURLToPath(new URL('..', import.meta.url));
 const PASSWORD = 'longenough1';
@@ -24,7 +29,7 @@ const openApps = new Set();
 let emailSeq = 0;
 const nextEmail = (prefix) => `${prefix}${++emailSeq}@example.com`;
 
-async function startApp(env = {}, now = undefined) {
+async function startApp(env = {}, now = undefined, log = null, providers = fakeProviders) {
     const config = loadConfig({
         DB_PATH: ':memory:',
         MAX_DAILY_SCANS: '100',
@@ -33,7 +38,13 @@ async function startApp(env = {}, now = undefined) {
         ...env
     }, projectRoot);
     const db = openDatabase(config.dbPath);
-    const handler = createApp({ config, db, providers: fakeProviders, now, log: { info() {}, error() {} } });
+    const handler = createApp({
+        config,
+        db,
+        providers,
+        now,
+        log: log ?? { info() {}, error() {}, warn() {} }
+    });
     const server = createServer(handler);
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
     const base = `http://127.0.0.1:${server.address().port}`;
@@ -117,8 +128,8 @@ async function closeApp(app) {
     app.db.close();
 }
 
-async function withApp(t, env = {}, now = undefined) {
-    const app = await startApp(env, now);
+async function withApp(t, env = {}, now = undefined, log = null, providers = fakeProviders) {
+    const app = await startApp(env, now, log, providers);
     t.after(() => closeApp(app));
     return app;
 }
@@ -583,6 +594,60 @@ test('X-Forwarded-For is ignored for rate limiting when TRUST_PROXY is false', a
     assert.equal(sixth.status, 429);
 });
 
+test('TRUST_PROXY=true uses the right-most proxy-appended address, not spoofed left entries', async (t) => {
+    const app = await withApp(t, { TRUST_PROXY: 'true' });
+
+    for (let i = 0; i < 5; i += 1) {
+        const res = await app.request('/api/meal-scan', {
+            method: 'POST',
+            headers: { 'x-forwarded-for': `10.9.9.${i + 1}, 203.0.113.7` },
+            body: { image: 'abc' }
+        });
+        assert.equal(res.status, 200, `scan ${i + 1} should be allowed`);
+    }
+
+    const sixth = await app.request('/api/meal-scan', {
+        method: 'POST',
+        headers: { 'x-forwarded-for': '198.51.100.1, 203.0.113.7' },
+        body: { image: 'abc' }
+    });
+    assert.equal(sixth.status, 429, 'a spoofed left-most entry must not evade the per-IP limit');
+});
+
+test('a failed scan refunds the daily scan cap slot', async (t) => {
+    let calls = 0;
+    const flaky = {
+        ...fakeProviders,
+        scanMeal: async () => {
+            calls += 1;
+            if (calls === 1) throw Object.assign(new Error('Choose a JPG, PNG, or WebP food photo.'), { status: 400 });
+            return { mealName: 'Recovered meal', note: '', confidence: 'low', items: [], sourceNote: 'test' };
+        }
+    };
+    const app = await withApp(t, { MAX_DAILY_SCANS: '1' }, undefined, null, flaky);
+
+    const bad = await app.request('/api/meal-scan', { method: 'POST', body: { image: 'not-a-data-url' } });
+    assert.equal(bad.status, 400, bad.text);
+    const good = await app.request('/api/meal-scan', { method: 'POST', body: { image: 'data:image/jpeg;base64,AAAA' } });
+    assert.equal(good.status, 200, 'the daily slot should have been refunded after the invalid request');
+    const third = await app.request('/api/meal-scan', { method: 'POST', body: { image: 'data:image/jpeg;base64,AAAA' } });
+    assert.equal(third.status, 429);
+});
+
+test('account export is rate limited per account', async (t) => {
+    const app = await withApp(t);
+    const reg = await register(app, nextEmail('export-limit'));
+    assert.equal(reg.status, 201);
+
+    for (let i = 0; i < 10; i += 1) {
+        const res = await app.request('/api/account/export');
+        assert.equal(res.status, 200, `export ${i + 1} should be allowed`);
+    }
+    const eleventh = await app.request('/api/account/export');
+    assert.equal(eleventh.status, 429);
+    assert.ok(Number(eleventh.headers.get('retry-after')) > 0);
+});
+
 test('unknown API routes return 404 JSON and unsupported methods return 405 JSON', async (t) => {
     const app = await withApp(t);
 
@@ -801,4 +866,231 @@ test('cross-origin GET is served without any CORS grant', async (t) => {
     assert.equal(res.status, 200);
     assert.equal(res.headers.get('access-control-allow-origin'), null);
     assert.equal(res.headers.get('access-control-allow-credentials'), null);
+});
+
+test('static assets negotiate br then gzip, vary accept-encoding, and keep 304 ETag', async (t) => {
+    const app = await withApp(t);
+
+    const both = await app.request('/style.css', { headers: { 'accept-encoding': 'gzip, deflate, br' } });
+    assert.equal(both.status, 200);
+    assert.equal(both.headers.get('content-encoding'), 'br');
+    assert.match(both.headers.get('vary') || '', /accept-encoding/i);
+    assert.ok(Number(both.headers.get('content-length')) > 0, 'expected content-length on br response');
+
+    const gzipOnly = await app.request('/style.css', { headers: { 'accept-encoding': 'gzip' } });
+    assert.equal(gzipOnly.status, 200);
+    assert.equal(gzipOnly.headers.get('content-encoding'), 'gzip');
+    assert.match(gzipOnly.headers.get('vary') || '', /accept-encoding/i);
+    assert.ok(Number(gzipOnly.headers.get('content-length')) > 0, 'expected content-length on gzip response');
+
+    const identity = await app.request('/style.css', { headers: { 'accept-encoding': 'identity' } });
+    assert.equal(identity.headers.get('content-encoding'), null);
+
+    const etag = both.headers.get('etag');
+    assert.ok(etag, 'expected an etag');
+    const revalidated = await app.request('/style.css', {
+        headers: { 'accept-encoding': 'br', 'if-none-match': etag }
+    });
+    assert.equal(revalidated.status, 304);
+    assert.equal(revalidated.text, '');
+    assert.match(revalidated.headers.get('vary') || '', /accept-encoding/i);
+});
+
+test('static cache picks up files edited on disk while the server runs', async (t) => {
+    const dir = mkdtempSync(join(tmpdir(), 'fitcalc-static-'));
+    writeFileSync(join(dir, 'robots.txt'), 'one');
+    const server = createServer((req, res) => {
+        const pathname = new URL(req.url, 'http://localhost').pathname;
+        serveStatic({ request: req, response: res, root: dir, pathname }).catch(() => {
+            if (!res.headersSent) res.writeHead(500);
+            res.end();
+        });
+    });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    t.after(() => {
+        server.closeAllConnections();
+        server.close();
+        rmSync(dir, { recursive: true, force: true });
+    });
+    const base = `http://127.0.0.1:${server.address().port}`;
+
+    const first = await fetch(base + '/robots.txt', { headers: { 'accept-encoding': 'identity' } });
+    assert.equal(first.status, 200);
+    assert.equal(await first.text(), 'one');
+    const firstEtag = first.headers.get('etag');
+
+    writeFileSync(join(dir, 'robots.txt'), 'two-longer');
+    const second = await fetch(base + '/robots.txt', { headers: { 'accept-encoding': 'identity' } });
+    assert.equal(second.status, 200);
+    assert.equal(await second.text(), 'two-longer');
+    assert.notEqual(second.headers.get('etag'), firstEtag);
+});
+
+test('rate limiter bucket map is capped and evicts the oldest entry', () => {
+    let clock = 0;
+    const small = createLimiter({ limit: 1, windowMs: 60_000, now: () => clock, maxBuckets: 2 });
+    assert.equal(small.take('a').allowed, true);
+    assert.equal(small.take('a').allowed, false);
+    assert.equal(small.take('b').allowed, true);
+    assert.equal(small.take('c').allowed, true);
+    assert.equal(small.take('b').allowed, false);
+    assert.equal(small.take('c').allowed, false);
+    assert.equal(small.take('a').allowed, true, 'oldest key was evicted so it starts fresh');
+
+    // Default cap stays bounded under 50,001 distinct (spoofed) keys.
+    const many = createLimiter({ limit: 1, windowMs: 60_000, now: () => clock });
+    for (let i = 0; i < 50_001; i += 1) many.take(`ip-${i}`);
+    assert.equal(many.take('ip-0').allowed, true, 'first key was evicted at the 50,000 cap');
+    assert.equal(many.take('ip-50000').allowed, false, 'most recent key is still tracked');
+});
+
+test('error responses carry x-request-id and requestId in the JSON body', async (t) => {
+    const app = await withApp(t);
+
+    const checks = [
+        ['/api/unknown', {}, 404],
+        ['/missing.txt', {}, 404],
+        ['/api/auth/register', { method: 'POST', headers: { origin: 'http://evil.example' }, body: {} }, 403],
+        ['/api/auth/register', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: {} }, 415]
+    ];
+    for (const [path, options, status] of checks) {
+        const res = await app.request(path, options);
+        assert.equal(res.status, status, `${path} expected ${status}`);
+        const header = res.headers.get('x-request-id');
+        assert.ok(header, `${path} missing x-request-id header`);
+        assert.equal(res.json.requestId, header, `${path} body requestId should match header`);
+    }
+
+    assert.equal((await register(app, nextEmail('reqid'))).status, 201);
+    const tooBig = await app.request('/api/sync', {
+        method: 'POST',
+        body: { since: 0, changes: {}, padding: 'x'.repeat(270 * 1024) }
+    });
+    assert.equal(tooBig.status, 413);
+    assert.equal(tooBig.json.requestId, tooBig.headers.get('x-request-id'));
+});
+
+test('failed login and rejected requests emit structured security events without PII', async (t) => {
+    const lines = [];
+    const app = await withApp(t, {}, undefined, {
+        info() {},
+        error() {},
+        warn(line) { lines.push(line); }
+    });
+    const email = nextEmail('events');
+    const wrongPassword = 'nottheright1';
+    assert.equal((await register(app, email)).status, 201);
+
+    const failed = await app.request('/api/auth/login', {
+        method: 'POST',
+        cookie: '',
+        body: { email, password: wrongPassword }
+    });
+    assert.equal(failed.status, 401);
+    const failedId = failed.headers.get('x-request-id');
+    const events = lines.map((line) => JSON.parse(line));
+    const loginEvent = events.find((entry) => entry.event === 'auth.login_failed' && entry.requestId === failedId);
+    assert.ok(loginEvent, 'expected an auth.login_failed event line');
+    assert.equal(loginEvent.level, 'warn');
+    assert.equal(loginEvent.ip.length, 12);
+    assert.ok(!lines.join('\n').includes(email), 'event log leaked the email');
+    assert.ok(!lines.join('\n').includes(wrongPassword), 'event log leaked the password');
+
+    const badOrigin = await app.request('/api/auth/login', {
+        method: 'POST',
+        headers: { origin: 'http://evil.example' },
+        body: {}
+    });
+    assert.equal(badOrigin.status, 403);
+    const originEvent = lines.map((line) => JSON.parse(line))
+        .find((entry) => entry.event === 'http.origin_rejected' && entry.requestId === badOrigin.headers.get('x-request-id'));
+    assert.ok(originEvent, 'expected an origin rejection event line');
+
+    const badType = await app.request('/api/auth/login', {
+        method: 'POST',
+        headers: { 'content-type': 'text/plain' },
+        body: {}
+    });
+    assert.equal(badType.status, 415);
+    const typeEvent = lines.map((line) => JSON.parse(line))
+        .find((entry) => entry.event === 'http.content_type_rejected' && entry.requestId === badType.headers.get('x-request-id'));
+    assert.ok(typeEvent, 'expected a content-type rejection event line');
+});
+
+test('account session endpoints require a session', async (t) => {
+    const app = await withApp(t);
+    const list = await app.request('/api/account/sessions', { cookie: '' });
+    assert.equal(list.status, 401);
+    assert.equal(list.json.code, 'UNAUTHENTICATED');
+    assert.equal(list.json.requestId, list.headers.get('x-request-id'));
+
+    const revoke = await app.request('/api/account/sessions/revoke-others', {
+        method: 'POST',
+        cookie: '',
+        body: {}
+    });
+    assert.equal(revoke.status, 401);
+});
+
+test('account sessions list shows the current session without exposing tokens', async (t) => {
+    const app = await withApp(t);
+    const email = nextEmail('sessions-list');
+    assert.equal((await register(app, email)).status, 201);
+    const cookie = app.jar();
+    const token = cookie.split('=')[1];
+
+    const res = await app.request('/api/account/sessions');
+    assert.equal(res.status, 200);
+    assert.equal(res.json.sessions.length, 1);
+    const [session] = res.json.sessions;
+    assert.equal(session.current, true);
+    assert.ok(typeof session.id === 'string' && session.id.length >= 8 && session.id.length <= 16);
+    assert.ok(Number.isFinite(session.createdAt));
+    assert.ok(Number.isFinite(session.expiresAt));
+    assert.ok(!res.text.includes(token), 'session token must not be returned');
+    assert.ok(!token.includes(session.id), 'session id must not be derived from the token itself');
+});
+
+test('revoke-others signs out other sessions and keeps the current one', async (t) => {
+    const app = await withApp(t);
+    const email = nextEmail('sessions-revoke');
+    assert.equal((await register(app, email)).status, 201);
+    const firstCookie = app.jar();
+
+    const login = await app.request('/api/auth/login', { method: 'POST', cookie: '', body: { email, password: PASSWORD } });
+    assert.equal(login.status, 200);
+    const secondCookie = app.jar();
+    assert.notEqual(firstCookie, secondCookie);
+
+    const list = await app.request('/api/account/sessions', { cookie: firstCookie });
+    assert.equal(list.status, 200);
+    assert.equal(list.json.sessions.length, 2);
+    assert.equal(list.json.sessions.filter((entry) => entry.current).length, 1);
+    assert.ok(list.json.sessions[0].createdAt >= list.json.sessions[1].createdAt, 'expected newest first');
+
+    const revoked = await app.request('/api/account/sessions/revoke-others', {
+        method: 'POST',
+        cookie: firstCookie,
+        body: {}
+    });
+    assert.equal(revoked.status, 200);
+    assert.equal(revoked.json.revoked, 1);
+
+    const otherMe = await app.request('/api/auth/me', { cookie: secondCookie });
+    assert.equal(otherMe.json.user, null);
+    const currentMe = await app.request('/api/auth/me', { cookie: firstCookie });
+    assert.equal(currentMe.json.user.email, email);
+});
+
+test('revoke-others with only the current session returns revoked 0', async (t) => {
+    const app = await withApp(t);
+    const email = nextEmail('sessions-single');
+    assert.equal((await register(app, email)).status, 201);
+
+    const revoked = await app.request('/api/account/sessions/revoke-others', { method: 'POST', body: {} });
+    assert.equal(revoked.status, 200);
+    assert.deepEqual(revoked.json, { revoked: 0 });
+
+    const me = await app.request('/api/auth/me');
+    assert.equal(me.json.user.email, email);
 });
