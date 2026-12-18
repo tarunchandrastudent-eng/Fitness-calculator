@@ -112,6 +112,20 @@
     });
 
     // Validation ---------------------------------------------------------
+    const sexRadios = Array.from(document.querySelectorAll('input[name="sex-choice"]'));
+    function syncSexRadios() {
+        const value = $('gender').value;
+        sexRadios.forEach((radio) => { radio.checked = radio.value === value; });
+    }
+    sexRadios.forEach((radio) => radio.addEventListener('change', () => {
+        if (!radio.checked) return;
+        $('gender').value = radio.value;
+        $('gender-error').classList.remove('visible');
+        $('sex-options').removeAttribute('aria-invalid');
+        if (!formError.classList.contains('hidden') && !document.querySelector('.field-error.visible')) clearErrors();
+        markStale();
+        updateLiveBmi();
+    }));
     const errorFields = {
         age: { control: 'age', error: 'age-error' },
         gender: { control: 'gender', error: 'gender-error' },
@@ -182,12 +196,20 @@
         formError.classList.add('hidden');
         errorList.replaceChildren();
     }
+    function focusField(id, scroll = true) {
+        const control = id === 'gender' ? (sexRadios.find((radio) => radio.checked) || sexRadios[0]) : $(id);
+        if (!control) return null;
+        control.focus({ preventScroll: true });
+        if (scroll) control.scrollIntoView({ behavior: 'auto', block: 'center' });
+        return control;
+    }
     function showErrors(errors, { moveFocus = true } = {}) {
         clearErrors();
         errors.forEach((item) => {
             const control = $(item.control);
             const message = $(item.error);
-            if (control) control.setAttribute('aria-invalid', 'true');
+            if (control && item.control !== 'gender') control.setAttribute('aria-invalid', 'true');
+            if (item.control === 'gender') $('sex-options').setAttribute('aria-invalid', 'true');
             if (message) { message.textContent = item.message; message.classList.add('visible'); }
         });
         errorText.textContent = errors.length === 1 ? errors[0].message : `Check ${errors.length} fields before calculating.`;
@@ -196,25 +218,22 @@
             const link = document.createElement('a');
             link.href = `#${item.control}`;
             // Name the link from the visible <label>, not the field key.
-            const labelText = $(item.control)?.labels?.[0]?.textContent?.trim()
-                || $(item.control)?.previousElementSibling?.textContent?.trim()
-                || item.field;
+            const labelText = item.control === 'gender'
+                ? 'Sex'
+                : ($(item.control)?.labels?.[0]?.textContent?.trim()
+                    || $(item.control)?.previousElementSibling?.textContent?.trim()
+                    || item.field);
             link.textContent = `${labelText}: ${item.message}`;
             link.addEventListener('click', (event) => {
                 event.preventDefault();
-                const control = $(item.control);
-                if (control) { control.focus({ preventScroll: true }); control.scrollIntoView({ behavior: 'auto', block: 'center' }); }
+                focusField(item.control);
             });
             li.appendChild(link);
             errorList.appendChild(li);
         });
         formError.classList.remove('hidden');
         if (!moveFocus) return;
-        const first = $(errors[0].control);
-        if (first) {
-            first.focus({ preventScroll: true });
-            formError.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
-        }
+        if (focusField(errors[0].control, false)) formError.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
     }
     form.addEventListener('input', (event) => {
         const control = event.target;
@@ -313,7 +332,16 @@
         $('tdee-value').textContent = Math.round(data.tdee).toLocaleString();
         $('tdee-description').textContent = data.tdeeSource === 'trend' ? 'Your own estimate, from your weigh-ins and average calories' : 'Formula estimate from your details and activity';
         $('goal-calories-value').textContent = data.target.toLocaleString();
-        $('goal-label').textContent = data.goal === 'maintenance' ? 'To stay around the same weight' : `${data.adjustment} kcal/day ${data.goal === 'fat-loss' ? 'less' : 'more'} than what you burn`;
+        const tdeeText = Math.round(data.tdee).toLocaleString();
+        if (data.goal === 'maintenance') {
+            $('goal-label').textContent = 'Eat about the same as you burn each day to stay at this weight.';
+            $('plan-math').textContent = `${tdeeText} kcal burned = ${data.target.toLocaleString()} kcal target`;
+        } else {
+            const sign = data.goal === 'fat-loss' ? '−' : '+';
+            const word = data.goal === 'fat-loss' ? 'less' : 'more';
+            $('goal-label').textContent = `Eat ${data.adjustment} kcal ${word} than you burn each day to ${data.goal === 'fat-loss' ? 'lose weight' : 'gain muscle'}.`;
+            $('plan-math').textContent = `${tdeeText} kcal burned ${sign} ${data.adjustment} = ${data.target.toLocaleString()} kcal target`;
+        }
         $('protein-value').textContent = Math.round(data.protein);
         $('fat-value').textContent = Math.round(data.fat);
         $('carbs-value').textContent = Math.round(data.carbs);
@@ -716,6 +744,7 @@
             setUnit(saved.unit === 'imperial' ? 'imperial' : 'metric', false);
             $('age').value = saved.age;
             $('gender').value = saved.sex;
+            syncSexRadios();
             $('activity').value = saved.activity;
             $('goal').value = saved.goal;
             $('adjustment').value = String(saved.adjustment || 500);

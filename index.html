@@ -109,8 +109,18 @@
                     </div>
 
                     <div class="input-group">
-                        <label for="gender">Sex <span class="required" aria-hidden="true">*</span></label>
-                        <select id="gender" name="gender" required aria-describedby="gender-hint gender-error">
+                        <span class="field-label" id="gender-label">Sex <span class="required" aria-hidden="true">*</span></span>
+                        <div class="sex-options" id="sex-options" role="radiogroup" aria-labelledby="gender-label" aria-describedby="gender-hint gender-error">
+                            <label class="sex-option">
+                                <input type="radio" name="sex-choice" value="male" autocomplete="off">
+                                <span class="sex-option-body"><span class="sex-option-symbol" aria-hidden="true">♂</span><span class="sex-option-label">Male</span></span>
+                            </label>
+                            <label class="sex-option">
+                                <input type="radio" name="sex-choice" value="female" autocomplete="off">
+                                <span class="sex-option-body"><span class="sex-option-symbol" aria-hidden="true">♀</span><span class="sex-option-label">Female</span></span>
+                            </label>
+                        </div>
+                        <select id="gender" name="gender" required aria-describedby="gender-hint gender-error" class="visually-hidden" tabindex="-1" aria-hidden="true">
                             <option value="" disabled selected>Select an option</option>
                             <option value="male">Male</option>
                             <option value="female">Female</option>
@@ -230,7 +240,7 @@
                 <div class="results-header">
                     <div>
                         <p class="section-number" aria-hidden="true">02</p>
-                        <h2>Your numbers</h2>
+                        <h2>Your daily plan</h2>
                     </div>
                     <div class="results-actions">
                         <button class="text-button" id="print-btn" type="button">Print summary</button>
@@ -240,6 +250,27 @@
 
                 <p class="stale-note hidden" id="stale-note">Your details changed. <a href="#calculator">Update my targets</a> to refresh these numbers.</p>
                 <p class="results-method" id="results-method"></p>
+
+                <div class="plan-hero">
+                    <div class="plan-answer">
+                        <p class="plan-kicker">Eat this much each day</p>
+                        <p class="plan-target"><span id="goal-calories-value">--</span><small>kcal / day</small></p>
+                        <p class="plan-goal" id="goal-label">--</p>
+                        <p class="plan-math" id="plan-math"></p>
+                    </div>
+                    <dl class="plan-facts">
+                        <div class="plan-fact">
+                            <dt>You burn each day <span>maintenance</span></dt>
+                            <dd class="plan-fact-value"><span id="tdee-value">--</span><small>kcal</small></dd>
+                            <dd class="plan-fact-note" id="tdee-description">Formula estimate from your details and activity</dd>
+                        </div>
+                        <div class="plan-fact">
+                            <dt>At complete rest <span>BMR</span></dt>
+                            <dd class="plan-fact-value"><span id="bmr-value">--</span><small>kcal</small></dd>
+                            <dd class="plan-fact-note">What your body uses doing nothing all day</dd>
+                        </div>
+                    </dl>
+                </div>
 
                 <div class="results-ledger">
                     <div class="bmi-block">
@@ -256,28 +287,12 @@
                                 </div>
                             </div>
                         </div>
-                        <p class="result-label" id="bmi-category">--</p>
-                        <p class="bmi-detail" id="healthy-weight-range">Typical weight range: --</p>
-                        <p class="bmi-detail bmi-waist-detail" id="waist-ratio-result">Add a waist measurement in 01 Your details for extra context.</p>
+                        <div class="bmi-summary">
+                            <p class="result-label" id="bmi-category">--</p>
+                            <p class="bmi-detail" id="healthy-weight-range">Typical weight range: --</p>
+                            <p class="bmi-detail bmi-waist-detail" id="waist-ratio-result">Add a waist measurement in 01 Your details for extra context.</p>
+                        </div>
                     </div>
-
-                    <dl class="energy-ledger">
-                        <div class="energy-row">
-                            <dt>Calories at rest</dt>
-                            <dd class="energy-value"><span id="bmr-value">--</span> <small>kcal/day</small></dd>
-                            <dd class="energy-note">What your body burns at complete rest (BMR)</dd>
-                        </div>
-                        <div class="energy-row">
-                            <dt>Calories you burn per day</dt>
-                            <dd class="energy-value"><span id="tdee-value">--</span> <small>kcal/day</small></dd>
-                            <dd class="energy-note" id="tdee-description">Formula estimate from your details and activity</dd>
-                        </div>
-                        <div class="energy-row target-row">
-                            <dt>Daily calorie target</dt>
-                            <dd class="energy-value"><span id="goal-calories-value">--</span> <small>kcal/day</small></dd>
-                            <dd class="energy-note" id="goal-label">--</dd>
-                        </div>
-                    </dl>
                 </div>
 
                 <p class="safety-note" id="safety-note">These are rough screening estimates, not a diagnosis. BMI cannot tell muscle from fat. WHO ranges are shown; South Asian and some other groups may use lower thresholds (NICE NG246). Not intended for pregnancy, under-18s, or anyone with a history of disordered eating — talk to a doctor before changing how you eat.</p>
@@ -346,17 +361,17 @@
                 <form id="meal-scan-form" class="meal-scan-form">
                     <div class="meal-capture">
                         <div class="meal-capture-actions">
-                            <label class="meal-upload" for="meal-photo-camera">
+                            <button type="button" class="meal-upload" id="meal-take-photo">
                                 <span class="meal-upload-mark" aria-hidden="true">＋</span>
                                 <strong>Take a photo</strong>
-                                <span class="input-hint">Opens the camera on a phone</span>
-                            </label>
-                            <label class="meal-upload meal-upload-secondary" for="meal-photo">
+                                <span class="input-hint">Opens your camera</span>
+                            </button>
+                            <button type="button" class="meal-upload meal-upload-secondary" id="meal-choose-photo">
                                 <strong>Choose a photo</strong>
                                 <span class="input-hint">JPG, PNG or WebP</span>
-                            </label>
-                            <input type="file" id="meal-photo-camera" accept="image/jpeg,image/png,image/webp" capture="environment" class="visually-hidden">
-                            <input type="file" id="meal-photo" accept="image/jpeg,image/png,image/webp" class="visually-hidden">
+                            </button>
+                            <input type="file" id="meal-photo-camera" accept="image/jpeg,image/png,image/webp" capture="environment" class="visually-hidden" tabindex="-1" aria-hidden="true">
+                            <input type="file" id="meal-photo" accept="image/jpeg,image/png,image/webp" class="visually-hidden" tabindex="-1" aria-hidden="true">
                         </div>
                         <div class="meal-capture-preview">
                             <strong id="meal-photo-title">No photo yet</strong>
@@ -375,6 +390,18 @@
                         </div>
                     </div>
                 </form>
+
+                <dialog class="meal-camera-dialog" id="meal-camera-dialog" aria-labelledby="meal-camera-title">
+                    <div class="meal-camera-head">
+                        <h3 id="meal-camera-title">Take a photo</h3>
+                        <button type="button" class="meal-text-button" id="meal-camera-close">Close</button>
+                    </div>
+                    <video id="meal-camera-video" class="meal-camera-video" playsinline muted autoplay></video>
+                    <p class="meal-help" id="meal-camera-help">Frame the meal in good light, then capture the photo. It stays on this device until you scan it.</p>
+                    <div class="meal-scan-actions">
+                        <button type="button" class="meal-scan-button" id="meal-camera-capture">Capture photo</button>
+                    </div>
+                </dialog>
 
                 <details class="meal-barcode-details">
                     <summary>Adding packaged food? Look it up by barcode</summary>
@@ -497,7 +524,7 @@
                         <button type="button" class="text-button" id="export-history">Download CSV</button>
                         <button type="button" class="text-button" id="backup-history">Save a backup file</button>
                         <button type="button" class="text-button" id="import-history">Restore backup</button>
-                        <input type="file" id="import-history-file" accept="application/json,.json" class="visually-hidden" aria-label="Restore weight history from a backup file">
+                        <input type="file" id="import-history-file" accept="application/json,.json" class="visually-hidden" aria-label="Restore weight history from a backup file" tabindex="-1">
                         <button type="button" class="text-button danger-text" id="clear-history">Clear weight history</button>
                     </div>
                 </section>

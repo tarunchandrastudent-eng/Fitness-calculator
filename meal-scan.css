@@ -47,6 +47,20 @@
 }
 .meal-upload-secondary { min-height: 56px; padding: 12px 16px; flex-direction: row; gap: 8px; }
 .meal-upload:hover, .meal-upload:focus-within { border-color: var(--accent); background: var(--paper-deep); }
+button.meal-upload { width: 100%; font: inherit; color: inherit; }
+
+.meal-camera-dialog {
+    width: min(92vw, 720px);
+    padding: 20px;
+    border: 1px solid var(--ink);
+    background: var(--paper);
+    color: var(--ink);
+}
+.meal-camera-dialog::backdrop { background: rgba(15, 18, 15, .72); }
+.meal-camera-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
+.meal-camera-head h3 { margin: 0; font-size: 1.6rem; line-height: 1.1; letter-spacing: -.02em; }
+.meal-camera-video { display: block; width: 100%; max-height: 58vh; margin-bottom: 12px; background: #0b0e0b; object-fit: cover; }
+.meal-camera-dialog .meal-scan-actions { margin-top: 12px; }
 .meal-upload-mark { color: var(--accent); font-family: var(--font-display); font-size: 1.6rem; line-height: 1; }
 .meal-upload strong { font-size: 15px; font-weight: 600; }
 .meal-upload > span:not(.meal-upload-mark) { color: var(--ink-faint); font-size: 12px; }

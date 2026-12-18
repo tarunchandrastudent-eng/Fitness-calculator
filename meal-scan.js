@@ -495,6 +495,60 @@
     }
     $('meal-photo').addEventListener('change', () => handlePhoto($('meal-photo').files?.[0]));
     $('meal-photo-camera').addEventListener('change', () => handlePhoto($('meal-photo-camera').files?.[0]));
+    $('meal-choose-photo').addEventListener('click', () => $('meal-photo').click());
+
+    // Live camera: desktop browsers ignore the capture attribute, so open a
+    // real preview with getUserMedia and fall back to the camera file input.
+    let cameraStream = null;
+    const cameraDialog = $('meal-camera-dialog');
+    function stopCamera() {
+        if (cameraStream) {
+            cameraStream.getTracks().forEach((track) => track.stop());
+            cameraStream = null;
+        }
+        $('meal-camera-video').srcObject = null;
+        if (cameraDialog.open) cameraDialog.close();
+    }
+    async function openCamera() {
+        if (!navigator.mediaDevices?.getUserMedia) {
+            $('meal-photo-camera').click();
+            return;
+        }
+        try {
+            cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+            $('meal-camera-video').srcObject = cameraStream;
+            if (!cameraDialog.open) cameraDialog.showModal();
+            showStatus('Camera open. Frame the meal and capture the photo.');
+        } catch (error) {
+            stopCamera();
+            const blocked = error.name === 'NotAllowedError' || error.name === 'SecurityError';
+            showStatus(blocked
+                ? 'Camera access is blocked. Allow camera access in your browser, or use “Choose a photo”.'
+                : 'No camera found. Use “Choose a photo” instead.', 'error');
+        }
+    }
+    $('meal-take-photo').addEventListener('click', openCamera);
+    $('meal-camera-close').addEventListener('click', () => { stopCamera(); showStatus('Camera closed.'); });
+    cameraDialog.addEventListener('close', () => {
+        if (cameraStream) {
+            cameraStream.getTracks().forEach((track) => track.stop());
+            cameraStream = null;
+        }
+        $('meal-camera-video').srcObject = null;
+    });
+    $('meal-camera-capture').addEventListener('click', () => {
+        const video = $('meal-camera-video');
+        if (!video.videoWidth || !video.videoHeight) return showStatus('The camera is still starting. Try again in a second.', 'error');
+        const canvas = document.createElement('canvas');
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        canvas.getContext('2d').drawImage(video, 0, 0);
+        canvas.toBlob((blob) => {
+            stopCamera();
+            if (!blob) return showStatus('The photo could not be captured. Try again.', 'error');
+            handlePhoto(new File([blob], 'camera-photo.jpg', { type: 'image/jpeg' }));
+        }, 'image/jpeg', 0.92);
+    });
 
     $('meal-scan-form').addEventListener('submit', async (event) => {
         event.preventDefault();
