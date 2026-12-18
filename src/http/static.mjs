@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
-export const staticFiles = new Set(['index.html', 'style.css', 'meal-scan.css', 'script.js', 'meal-scan.js', 'account.js', 'theme-boot.js', 'manifest.json', 'robots.txt', 'sitemap.xml']);
+export const staticFiles = new Set(['index.html', 'style.css', 'meal-scan.css', 'script.js', 'meal-scan.js', 'account.js', 'theme-boot.js', 'manifest.json', 'robots.txt', 'sitemap.xml', 'icon.svg']);
 
 const contentTypes = {
     '.html': 'text/html; charset=utf-8',
@@ -12,9 +12,10 @@ const contentTypes = {
     '.json': 'application/manifest+json; charset=utf-8',
     '.txt': 'text/plain; charset=utf-8',
     '.xml': 'application/xml; charset=utf-8',
+    '.svg': 'image/svg+xml',
     '.woff2': 'font/woff2'
 };
-const compressible = new Set(['.html', '.css', '.js', '.json']);
+const compressible = new Set(['.html', '.css', '.js', '.json', '.svg', '.xml', '.txt']);
 const fontFile = /^fonts[\\/][A-Za-z0-9._-]+\.woff2$/;
 
 function sendNotFound(response) {

@@ -4,13 +4,29 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#f6f3ea">
-    <meta name="description" content="Free adult BMI and calorie calculator with a meal-photo scan. No account needed, no ads. Estimates recognise Indian dishes; only the photo you scan is sent for analysis.">
+    <meta name="description" content="Free adult BMI and calorie calculator with a meal-photo scan. No account needed, no ads. Estimates recognise Indian dishes; the photo and any note you add are sent for analysis.">
     <meta name="author" content="FitCalc">
 
     <meta property="og:title" content="BMI & Calorie Calculator | FitCalc">
     <meta property="og:description" content="Adult BMI, daily calorie burn and protein targets, plus a free meal-photo scan you can correct. No account needed, no ads.">
     <meta property="og:type" content="website">
     <meta property="og:locale" content="en_IN">
+    <meta property="og:site_name" content="FitCalc">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="BMI & Calorie Calculator | FitCalc">
+    <meta name="twitter:description" content="Adult BMI, calorie and protein targets, plus a free meal-photo scan you can correct. No account needed, no ads.">
+
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      "name": "FitCalc",
+      "applicationCategory": "HealthApplication",
+      "operatingSystem": "Web",
+      "description": "Free adult BMI and calorie calculator with an AI meal-photo scan. No account needed, no ads.",
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "INR" }
+    }
+    </script>
 
     <title>BMI &amp; Calorie Calculator | FitCalc</title>
 
@@ -48,7 +64,7 @@
                     <p class="hero-deck">Enter your age, height, weight and goal to get your daily calorie target, protein, carbs and fat grams, and BMI — with the method shown. You can also photograph a meal to log it; every match is yours to check before it is saved.</p>
                     <p class="resume-note hidden" id="resume-note"></p>
                     <a class="hero-cta" href="#calculator">Calculate my targets</a>
-                    <p class="privacy-note">Estimates for adults 18+. Not medical advice. Your details stay in this browser; only a meal photo you choose is sent for analysis.</p>
+                    <p class="privacy-note">Estimates for adults 18+. Not medical advice. Your details and estimate stay in this browser; weigh-ins and meals also sync to the FitCalc server only if you sign in. A meal photo, plus any note you add, is sent for analysis.</p>
                 </div>
                 <div class="hero-side">
                     <p class="contents-title" id="contents-title">What this page covers</p>
@@ -319,7 +335,7 @@
                     <p class="section-number" aria-hidden="true">03</p>
                     <div class="section-heading">
                         <h2 id="meal-scan-title">Meal scan</h2>
-                        <p class="section-description">Photograph a meal, check the foods and portion sizes, then add it to today's log. Free, no account.</p>
+                        <p class="section-description">Photograph a meal, check the foods and portion sizes, then add it to today's log. Free, no account, up to 100 scans a day.</p>
                     </div>
                 </div>
 
@@ -505,8 +521,9 @@
                             <tr><td>Weight log and food log</td><td>This browser; also the FitCalc server only if you sign in</td><td>In this browser until you clear it; on the server until you delete your account</td></tr>
                             <tr><td>Account email and synced logs (only if you create an account)</td><td>FitCalc server (SQLite on the host)</td><td>Until you delete your account</td></tr>
                             <tr><td>Meal photo and note</td><td>Sent to Google Gemini for identification</td><td>Not stored by FitCalc</td></tr>
-                            <tr><td>Barcode digits</td><td>Sent to Open Food Facts</td><td>Not stored by FitCalc</td></tr>
-                            <tr><td>Page load</td><td>Your internet provider and hosting logs see the request</td><td>No cookies, no analytics, no ads</td></tr>
+                            <tr><td>Barcode digits</td><td>Sent to Open Food Facts, via the FitCalc server</td><td>Response cached on the server for a few days (label facts only, no account attached)</td></tr>
+                            <tr><td>Food search text</td><td>Sent from the FitCalc server to the USDA food database</td><td>Query cached on the server for a few days</td></tr>
+                            <tr><td>Page load</td><td>Your internet provider and hosting logs see the request</td><td>No cookies, no analytics, no ads — unless you sign in, which sets one session cookie</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -574,7 +591,7 @@
         </main>
 
         <footer class="app-footer">
-            <p class="footer-legal">For adults 18+. Estimates are for general wellness, not diagnosis or medical advice. BMI is a screening measure and cannot distinguish muscle from fat. Consult a qualified healthcare professional before changing your diet, especially if pregnant or managing a health condition. <a href="https://github.com/tarunchandrastudent-eng/Fitness-calculator" target="_blank" rel="noreferrer">Source code and issues</a>.</p>
+            <p class="footer-legal">For adults 18+. Estimates are for general wellness, not diagnosis or medical advice. BMI is a screening measure and cannot distinguish muscle from fat. Consult a qualified healthcare professional before changing your diet, especially if pregnant or managing a health condition. <a href="https://github.com/tarunchandrastudent-eng/Fitness-calculator" target="_blank" rel="noreferrer">Source code and issues</a>. The <a href="#data">Privacy &amp; data</a> section lists everything that leaves your device.</p>
             <details class="source-notes" id="how">
                 <summary>How the numbers work</summary>
                 <p>BMI is your weight divided by your height squared. Your resting calories come from the Mifflin–St Jeor formula (or Katch–McArdle if you entered body fat), multiplied by your activity level to estimate what you burn in a day. A personal trend estimate uses at least 7 weigh-ins across 14+ days in your log and the average calories you ate over the same dates. Any estimate can be off by a few hundred calories a day; your own trend is the better guide over time.</p>

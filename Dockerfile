@@ -4,7 +4,7 @@ WORKDIR /app
 
 # No dependencies to install; copy the app as it runs.
 COPY package.json ./
-COPY server.mjs index.html style.css meal-scan.css script.js meal-scan.js account.js theme-boot.js manifest.json robots.txt sitemap.xml ./
+COPY server.mjs index.html style.css meal-scan.css script.js meal-scan.js account.js theme-boot.js manifest.json robots.txt sitemap.xml icon.svg ./
 COPY src ./src
 COPY data ./data
 COPY fonts ./fonts
