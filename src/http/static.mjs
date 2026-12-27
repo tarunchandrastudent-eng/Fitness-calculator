@@ -3,7 +3,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
 import { brotliCompressSync, constants as zlibConstants, gzipSync } from 'node:zlib';
 
-export const staticFiles = new Set(['index.html', 'style.css', 'meal-scan.css', 'script.js', 'meal-scan.js', 'account.js', 'theme-boot.js', 'manifest.json', 'robots.txt', 'sitemap.xml', 'icon.svg']);
+export const staticFiles = new Set(['index.html', 'style.css', 'meal-scan.css', 'experience.css', 'script.js', 'meal-scan.js', 'account.js', 'experience.js', 'theme-boot.js', 'manifest.json', 'robots.txt', 'sitemap.xml', 'icon.svg']);
 
 const contentTypes = {
     '.html': 'text/html; charset=utf-8',

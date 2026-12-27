@@ -76,8 +76,11 @@
     <link rel="manifest" href="manifest.json">
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="meal-scan.css">
+    <link rel="stylesheet" href="experience.css">
 </head>
 <body id="top">
+
+    <div class="ambient-light" aria-hidden="true"></div>
 
     <a class="skip-link" href="#calculator">Skip to the calculator</a>
 
@@ -666,7 +669,7 @@
                 <section class="account" aria-labelledby="account-title">
                     <h3 id="account-title">Optional account and sync</h3>
                     <p class="account-intro">No account is needed. Create one only if you want your weigh-ins and meal log on another browser or device. Your details and estimate still stay on this device.</p>
-                    <p class="account-status" id="account-status" aria-live="polite">Signed out. Everything stays in this browser.</p>
+                    <p class="account-status" id="account-status" aria-live="polite" aria-busy="true">Checking your account…</p>
                     <form class="account-form" id="account-form" novalidate>
                         <div class="input-group">
                             <label for="account-email">Email</label>
@@ -812,5 +815,6 @@
     <script src="script.js" defer></script>
     <script src="meal-scan.js" defer></script>
     <script src="account.js" defer></script>
+    <script src="experience.js" defer></script>
 </body>
 </html>
