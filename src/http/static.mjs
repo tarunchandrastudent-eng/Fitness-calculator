@@ -47,45 +47,6 @@ function acceptedEncodings(header) {
     return accepted;
 }
 
-function serveAsset(request, response, fileName, asset) {
-    const method = request.method;
-    const body = Buffer.isBuffer(asset) ? asset : asset.body;
-    const type = extname(fileName);
-    const etag = Buffer.isBuffer(asset) ? `"${createHash('sha1').update(body).digest('base64url')}"` : asset.etag;
-    const headers = {
-        'content-type': contentTypes[type],
-        'x-content-type-options': 'nosniff',
-        etag,
-        'cache-control': fileName.endsWith('.html') ? 'no-cache' : type === '.woff2' ? 'public, max-age=31536000, immutable' : 'public, max-age=300'
-    };
-    const ifNoneMatch = String(request.headers['if-none-match'] || '').split(',').map((value) => value.trim());
-    if (ifNoneMatch.includes(etag)) {
-        response.writeHead(304, headers);
-        response.end();
-        return;
-    }
-    let payload = body;
-    const accepted = acceptedEncodings(request.headers['accept-encoding']);
-    if (compressible.has(type) && method !== 'HEAD') {
-        if ((accepted.get('br') ?? accepted.get('*') ?? 0) > 0) {
-            payload = brotliCompressSync(body, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 4 } });
-            headers['content-encoding'] = 'br';
-            headers.vary = 'accept-encoding';
-        } else if ((accepted.get('gzip') ?? accepted.get('*') ?? 0) > 0) {
-            payload = gzipSync(body);
-            headers['content-encoding'] = 'gzip';
-            headers.vary = 'accept-encoding';
-        }
-    }
-    headers['content-length'] = payload.length;
-    response.writeHead(200, headers);
-    if (method === 'HEAD') response.end();
-    else response.end(payload);
-}
-    }
-    return accepted;
-}
-
 function pickEncoding(request, entry) {
     if (!entry.gzip) return null;
     const accepted = acceptedEncodings(request.headers['accept-encoding']);
